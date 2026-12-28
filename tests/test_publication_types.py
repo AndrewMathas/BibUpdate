@@ -71,10 +71,10 @@ class PublicationTypeTests(unittest.TestCase):
         second = self.directory / "other.bib"
         second.write_text("% Other database\n" + UNKNOWN.replace("Web", "Another"))
         log = self.run_cli("--merge", "--quiet", self.input, second, "--output", self.output)
-        flattened = " ".join(log.split())
+        flattened = "".join(log.split())
         self.assertEqual(log.count("Unrecognised publication type"), 2)
-        self.assertIn("'Web' ('%s', line 3)" % self.input, flattened)
-        self.assertIn("'Another' ('%s', line 2)" % second, flattened)
+        self.assertIn("".join(("'Web' ('%s', line 3)" % self.input).split()), flattened)
+        self.assertIn("".join(("'Another' ('%s', line 2)" % second).split()), flattened)
         self.assertTrue(all(len(line) <= 78 for line in log.splitlines()))
         self.assertIn("@OnLiNe{", self.output.read_text())
 

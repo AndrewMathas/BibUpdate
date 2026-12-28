@@ -1657,7 +1657,11 @@ def stage_file(path, contents, mode):
     try:
         with os.fdopen(descriptor, "wb") as stream:
             stream.write(contents)
-            os.fchmod(stream.fileno(), mode & 0o777)
+            fchmod = getattr(os, "fchmod", None)
+            if fchmod is not None:
+                fchmod(stream.fileno(), mode & 0o777)
+            else:
+                os.chmod(temporary, mode & 0o777)
             stream.flush()
             os.fsync(stream.fileno())
         return temporary

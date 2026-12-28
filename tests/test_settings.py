@@ -8,6 +8,7 @@ import tempfile
 import unittest
 
 import bibupdate
+from platform_support import create_symlink
 
 
 class SettingsTests(unittest.TestCase):
@@ -28,11 +29,7 @@ class SettingsTests(unittest.TestCase):
         (self.working / "bibupdate.ini").write_text("version = 7.7.7\n")
 
     def symlink(self, link, target):
-        try:
-            link.symlink_to(target)
-        except (NotImplementedError, OSError) as error:
-            self.skipTest("Symlinks unavailable: %s" % error)
-        return link
+        return create_symlink(self, link, target)
 
     def run_script(self, script, option="--version"):
         return subprocess.run(
@@ -50,6 +47,12 @@ class SettingsTests(unittest.TestCase):
         self.symlink(intermediate / "launcher", "../scripts/bibupdate/bibupdate.py")
         launcher = self.symlink(self.bin / "bibupdate", "../links/launcher")
         self.assertIn("version 9.8.7:", self.run_script(launcher))
+
+    def test_standalone_script_uses_embedded_metadata_without_an_ini_file(self):
+        (self.scripts / "bibupdate.ini").unlink()
+        self.assertIn("version %s:" % bibupdate.default_metadata["version"],
+                      self.run_script(self.script))
+        self.assertIn("Update and validate BibTeX files", self.run_script(self.script, "--help"))
 
     def test_missing_target_ini_uses_embedded_metadata_even_through_a_symlink(self):
         (self.scripts / "bibupdate.ini").unlink()

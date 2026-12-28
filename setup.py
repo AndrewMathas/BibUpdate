@@ -107,6 +107,8 @@ The files in `tests/` contain automated checks to catch bugs after changes:
   and preservation of handwritten manual text.
 - [test_ctan.py](tests/test_ctan.py): release archive contents and CTAN upload
   metadata generation.
+- [test_portability.py](tests/test_portability.py): portable permission handling
+  and filesystem capability checks.
 - [test_settings.py](tests/test_settings.py): metadata discovery through symlinks
   and standalone operation without an ini file.
 - [test_release.py](tests/test_release.py): prerelease checks and failure
@@ -119,7 +121,15 @@ python3 -m unittest discover -s tests -v
 ```
 
 The tests use simulated lookup responses, so network access is not needed.
-Documentation checks require Pandoc and latexmk.
+Documentation generation tests require Pandoc; compiling the manual also
+requires latexmk and TeX.
+
+GitHub Actions runs the tests on Linux, Intel macOS and Windows, using Python
+3.9 and the latest stable Python. Only tests requiring unavailable platform
+capabilities are skipped. A separate Linux job builds the README and manual
+and checks that the generated sources are current. The workflow runs on pushes,
+pull requests and manual dispatches. On Windows, use `python setup.py release -t`
+instead of the POSIX shell wrapper `make_release`.
 
 ## Rebuilding the documentation
 

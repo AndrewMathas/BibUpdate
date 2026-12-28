@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import os
 import signal
 import subprocess
 import sys
@@ -12,6 +13,7 @@ import unittest
 from unittest.mock import patch
 
 import bibupdate as b
+from platform_support import create_symlink
 
 
 FAYERS = """@misc{FayersSpeyer:colremoval,
@@ -138,7 +140,7 @@ class AtomicOutputTests(unittest.TestCase):
         self.assertEqual(self.backup.read_text(), "Previous backup")
         self.assert_no_staging_files()
 
-    @unittest.skipUnless(hasattr(signal, "SIGINT"), "Requires SIGINT")
+    @unittest.skipUnless(os.name == "posix", "Requires POSIX SIGINT delivery")
     def test_real_sigint_during_cli_lookup_preserves_bibliography(self):
         script = """import os, signal, sys
 import bibupdate as b
@@ -160,11 +162,12 @@ b.main()
 
     def test_successful_overwrite_backs_up_original_and_preserves_permissions(self):
         self.target.chmod(0o640)
+        expected_mode = self.target.stat().st_mode & 0o777
         self.run_cli("-o", "-u", "misc", response=lambda url: {
             "all": {"results": [{"bibTexFormat": PUBLISHED}]}})
         self.assertIn("@ARTICLE{FayersSpeyer:colremoval,", self.target.read_text())
         self.assertEqual(self.backup.read_text(), FAYERS)
-        self.assertEqual(self.target.stat().st_mode & 0o777, 0o640)
+        self.assertEqual(self.target.stat().st_mode & 0o777, expected_mode)
         self.assert_no_staging_files()
 
     def test_interrupt_after_partial_output_and_other_errors_leave_existing_output_intact(self):
@@ -194,7 +197,7 @@ b.main()
 
     def test_output_symlink_is_preserved(self):
         link = self.directory / "linked.bib"
-        link.symlink_to(self.target)
+        create_symlink(self, link, self.target)
         options = SimpleNamespace(overwrite=False, outputfile=str(link))
         with patch.object(b, "options", options, create=True):
             with b.open_output() as output:

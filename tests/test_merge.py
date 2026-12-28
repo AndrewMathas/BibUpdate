@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 import bibupdate as b
+from platform_support import create_symlink
 from test_duplicates import article
 
 
@@ -68,10 +69,10 @@ class MergeTests(unittest.TestCase):
         self.assertEqual([entry.cite_key for entry in b.source_entries(result)],
                          ["Same", "Smith2020a", "Smith2020", "Ref"])
         self.assertIn("crossref = {Same}", result)
-        normalized = " ".join(log.split())
-        self.assertIn(str(self.second), normalized)
-        self.assertIn(str(self.third), normalized)
-        self.assertIn("line 7", normalized)
+        normalized = "".join(log.split())
+        self.assertIn("".join(str(self.second).split()), normalized)
+        self.assertIn("".join(str(self.third).split()), normalized)
+        self.assertIn("line7", normalized)
 
     def test_input_order_decides_which_paper_fields_are_retained(self):
         self.second.write_text(article("Alias", title="ONE", note="Second file's fields"))
@@ -216,9 +217,7 @@ class MergeTests(unittest.TestCase):
                 self.assertFalse(self.backup(self.output).exists())
 
     def test_invalid_merge_arguments_are_rejected_without_writes(self):
-        link = self.directory / "link.bib"
-        link.symlink_to(self.first)
-        cases = [[], [self.first], [self.first, self.first], [self.first, link],
+        cases = [[], [self.first], [self.first, self.first],
                  [self.first, self.directory / "other.txt"],
                  [self.first, self.second, "--check"],
                  [self.first, self.second, "--list-duplicates"],
@@ -232,6 +231,15 @@ class MergeTests(unittest.TestCase):
         self.assertFalse(self.output.exists())
         self.assertFalse(self.backup(self.first).exists())
 
+    def test_symlink_aliases_of_merge_inputs_are_rejected_without_writes(self):
+        link = self.directory / "link.bib"
+        create_symlink(self, link, self.first)
+        before = self.first.read_bytes()
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.run_cli("--merge", self.first, link)
+        self.assertEqual(self.first.read_bytes(), before)
+        self.assertFalse(self.output.exists())
+
     def test_default_output_that_is_another_input_requires_explicit_selection(self):
         existing = self.first.with_name("merged_first.bib")
         existing.write_bytes(self.second.read_bytes())
@@ -244,7 +252,7 @@ class MergeTests(unittest.TestCase):
 
     def test_output_backup_cannot_overwrite_an_input_through_a_symlink(self):
         backup = self.backup(self.output)
-        backup.symlink_to(self.second)
+        create_symlink(self, backup, self.second)
         before = self.second.read_bytes()
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             self.run_cli("--merge", self.first, self.second, "--output", self.output)
@@ -273,12 +281,12 @@ class MergeTests(unittest.TestCase):
         self.assertFalse(self.backup(self.tex).exists())
 
     def test_tex_inputs_and_backups_cannot_overlap_any_bib_input(self):
-        self.tex.symlink_to(self.second)
+        create_symlink(self, self.tex, self.second)
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             self.run_cli("--merge", self.first, self.second, "-t", self.tex, "--output", self.output)
         self.tex.unlink()
         self.tex.write_text(r"\cite{Alias}")
-        self.backup(self.tex).symlink_to(self.second)
+        create_symlink(self, self.backup(self.tex), self.second)
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             self.run_cli("--merge", self.first, self.second, "-t", self.tex, "--output", self.output)
         self.assertFalse(self.output.exists())

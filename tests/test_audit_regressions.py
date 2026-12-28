@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 import bibupdate as b
+from platform_support import create_symlink
 
 
 def paper(key, title='A sample publication', **fields):
@@ -128,19 +129,20 @@ class AuditTests(unittest.TestCase):
         before = {path: path.read_bytes() for path in files}
         for protected in files:
             for kind in ['direct', 'symlink', 'hardlink']:
-                alias = self.directory / ('log-' + kind)
-                if alias.exists() or alias.is_symlink():
-                    alias.unlink()
-                if kind == 'symlink':
-                    alias.symlink_to(protected)
-                elif kind == 'hardlink':
-                    os.link(protected, alias)
-                else:
-                    alias = protected
-                with self.subTest(path=protected, kind=kind), self.assertRaises(SystemExit):
-                    self.run_cli('--merge', self.input, second, '-t', tex,
-                                 '--output', self.output, '--log', alias)
-                self.assertEqual({path: path.read_bytes() for path in files}, before)
+                with self.subTest(path=protected, kind=kind):
+                    alias = self.directory / ('log-' + kind)
+                    if alias.exists() or alias.is_symlink():
+                        alias.unlink()
+                    if kind == 'symlink':
+                        create_symlink(self, alias, protected)
+                    elif kind == 'hardlink':
+                        os.link(protected, alias)
+                    else:
+                        alias = protected
+                    with self.assertRaises(SystemExit):
+                        self.run_cli('--merge', self.input, second, '-t', tex,
+                                     '--output', self.output, '--log', alias)
+                    self.assertEqual({path: path.read_bytes() for path in files}, before)
 
     def test_parse_errors_and_missing_inputs_do_not_truncate_logs(self):
         log = self.directory / 'run.log'
@@ -157,9 +159,9 @@ class AuditTests(unittest.TestCase):
         actual_backup = Path(str(actual) + '.bak')
         actual_backup.write_text(paper('Second'))
         second = self.directory / 'second.bib'
-        second.symlink_to(actual_backup)
+        create_symlink(self, second, actual_backup)
         linked = self.directory / 'linked.bib'
-        linked.symlink_to(actual)
+        create_symlink(self, linked, actual)
         with self.assertRaises(SystemExit):
             self.run_cli('--merge', self.input, second, '--output', linked)
         self.assertEqual(actual.read_text(), 'Old output')
@@ -261,7 +263,7 @@ class AuditTests(unittest.TestCase):
         old.write_text('Older backup content')
         self.output.write_text('Old output')
         backup = Path(str(self.output) + '.bak')
-        backup.symlink_to(old)
+        create_symlink(self, backup, old)
         replace = b.os.replace
         def fail_output(source, destination):
             if os.path.realpath(destination) == os.path.realpath(self.output):

@@ -11,9 +11,11 @@
 - Adds `-hh` as an alias for the existing `-H` / `--Help` long help
 - Adds `-k` / `--keys` for updating selected citation keys
 - Adds guards to stop files from being deleted when the program is killed
-- Generates option summaries and long-help descriptions from argparse
-- Improves documentation for `-u` / `--update` and `-K` in the README and manual
-- Respects minor mathematical differences when matching titles matching, such as type A versus type B
+- Adds GitHub Actions for Linux, MacOS, and Windows
+- Generates help descriptions from argparse
+- Improves documentation for `-u` / `--update` and `-k` in the README and manual
+- Improves testing framework
+- Respects minor mathematical differences when matching titles, such as type A versus type B
 - Updates the publication type when accepting an AMS match (for example, misc to article)
 
 ## Version 2.1.0 - 2026-11-3

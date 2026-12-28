@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 import bibupdate as b
+from platform_support import create_symlink
 from test_duplicates import article
 
 
@@ -144,7 +145,7 @@ class TexFileTests(unittest.TestCase):
 
     def test_repeated_paths_and_symlinks_preserve_the_original_backup(self):
         link = self.directory / "link.tex"
-        link.symlink_to(self.tex)
+        create_symlink(self, link, self.tex)
         self.run_cli("--deduplicate", "-t", link, self.tex, link, self.bib, self.output)
         self.assertTrue(link.is_symlink())
         self.assertEqual(self.tex.read_text(), r"\cite{First}")
@@ -155,11 +156,12 @@ class TexFileTests(unittest.TestCase):
         original = b'% caf\xc3\xa9 \xff\r\n\\cite{ Alias }\r\n'
         self.tex.write_bytes(original)
         self.tex.chmod(0o640)
+        expected_mode = self.tex.stat().st_mode & 0o777
         self.backup(self.tex).write_bytes(b"Previous backup")
         self.run_cli("--deduplicate", "-t", self.tex, self.bib, self.output)
         self.assertEqual(self.tex.read_bytes(), original.replace(b"{ Alias }", b"{ First }"))
         self.assertEqual(self.backup(self.tex).read_bytes(), original)
-        self.assertEqual(self.tex.stat().st_mode & 0o777, 0o640)
+        self.assertEqual(self.tex.stat().st_mode & 0o777, expected_mode)
 
     def test_ambiguous_old_keys_stay_unchanged_and_are_reported(self):
         self.bib.write_text(article("Same", title="One", author="Other, A.")
@@ -234,7 +236,7 @@ class TexFileTests(unittest.TestCase):
 
     def test_rejects_tex_symlink_to_bibliography_before_writes(self):
         self.tex.unlink()
-        self.tex.symlink_to(self.bib)
+        create_symlink(self, self.tex, self.bib)
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             self.run_cli("--deduplicate", "-o", "-t", self.tex, self.bib)
         self.assertEqual(self.bib.read_text(), self.source)

@@ -50,7 +50,8 @@ class CtanTests(unittest.TestCase):
                 self.assertTrue(member.isfile())
                 source = self.directory / Path(member.name).name
                 self.assertEqual(package.extractfile(member).read(), source.read_bytes())
-            self.assertEqual(package.getmember("bibupdate/bibupdate.py").mode & 0o777, 0o755)
+            self.assertEqual(package.getmember("bibupdate/bibupdate.py").mode & 0o777,
+                             (self.directory / "bibupdate.py").stat().st_mode & 0o777)
         configuration = (self.directory / "bibupdate.ctan").read_text()
         self.assertIn("file=bibupdate.tar.gz\n", configuration)
         self.assertIn("version=9.8.7\n", configuration)

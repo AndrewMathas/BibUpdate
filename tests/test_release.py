@@ -258,6 +258,7 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 build.release(self.directory, force=True, skip_tests=True)
 
+    @unittest.skipUnless(os.name == "posix" and shutil.which("sh"), "Requires the POSIX shell launcher")
     def test_wrapper_forwards_arguments_when_run_outside_the_source_directory(self):
         shutil.copy2(Path(build.__file__).with_name("make_release"), self.directory / "make_release")
         (self.directory / "setup.py").write_text("import json,sys\nprint(json.dumps(sys.argv[1:]))\n")

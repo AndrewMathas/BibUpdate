@@ -183,11 +183,14 @@ class DocumentationTests(unittest.TestCase):
 
     def test_pdf_build_targets_manual_and_propagates_compiler_failure(self):
         real_run = subprocess.run
+        real_which = shutil.which
         def fail_compiler(command, **kwargs):
             if command[-1] == "bibupdate.tex":
                 raise subprocess.CalledProcessError(1, command)
             return real_run(command, **kwargs)
         with patch.object(build.subprocess, "run", side_effect=fail_compiler) as run, \
+             patch.object(build.shutil, "which", side_effect=lambda name:
+                          "fixture-latexmk" if name == "latexmk" else real_which(name)), \
              contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaises(subprocess.CalledProcessError):
                 build.build_documentation(self.directory)
