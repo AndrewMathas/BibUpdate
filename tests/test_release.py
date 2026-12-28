@@ -5,7 +5,6 @@ import importlib.util
 import io
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
@@ -13,10 +12,10 @@ import tarfile
 import tempfile
 import time
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import bibupdate
-
 
 spec = importlib.util.spec_from_file_location(
     "bibupdate_release_build", Path(__file__).resolve().parents[1] / "setup.py"
@@ -32,19 +31,31 @@ class ReleaseTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.directory = Path(self.temp.name) / "release"
         self.directory.mkdir()
-        self.metadata = dict(bibupdate.default_metadata, version="1.2.3", copyright="2014-2020")
+        self.metadata = dict(
+            bibupdate.default_metadata, version="1.2.3", copyright="2014-2020"
+        )
         self.metadata["release date"] = "2 November 2020 AEST"
-        self.script = ('"""Release fixture.\nCopyright (C) 2014-2020\n"""\n'
-                       + "default_metadata = " + repr(self.metadata) + "\n")
+        self.script = (
+            '"""Release fixture.\nCopyright (C) 2014-2020\n"""\n'
+            + "default_metadata = "
+            + repr(self.metadata)
+            + "\n"
+        )
         self.write_ini()
         (self.directory / "bibupdate.py").write_text(self.script)
         (self.directory / "README.md").write_text("Generated README\n")
         (self.directory / "bibupdate.tex").write_text("Generated manual\n")
         (self.directory / "bibupdate.pdf").write_bytes(b"PDF fixture")
-        (self.directory / "bibupdate.log").write_text("Output written on bibupdate.pdf (1 page).\n")
+        (self.directory / "bibupdate.log").write_text(
+            "Output written on bibupdate.pdf (1 page).\n"
+        )
         (self.directory / "LICENSE.txt").write_text("Licence fixture\n")
-        (self.directory / "CHANGES.md").write_text("## Version 1.2.3 - 2020-11-02\n\nRelease notes.\n")
-        (self.directory / ".gitignore").write_text("__pycache__/\nbibupdate.log\nbibupdate.tar.gz\nbibupdate.ctan\n")
+        (self.directory / "CHANGES.md").write_text(
+            "## Version 1.2.3 - 2020-11-02\n\nRelease notes.\n"
+        )
+        (self.directory / ".gitignore").write_text(
+            "__pycache__/\nbibupdate.log\nbibupdate.tar.gz\nbibupdate.ctan\n"
+        )
         tests = self.directory / "tests"
         tests.mkdir()
         (tests / "test_smoke.py").write_text(
@@ -62,31 +73,58 @@ class ReleaseTests(unittest.TestCase):
 
         real_run = subprocess.run
         real_which = shutil.which
+
         def run(command, **kwargs):
             if command[0] == "fixture-pdfinfo":
-                return subprocess.CompletedProcess(command, 0, "Title: bibupdate - 1.2.3\nPages: 1\n", "")
+                return subprocess.CompletedProcess(
+                    command, 0, "Title: bibupdate - 1.2.3\nPages: 1\n", ""
+                )
             return real_run(command, **kwargs)
+
         patchers = [
             patch.object(build.subprocess, "run", side_effect=run),
-            patch.object(build.shutil, "which", side_effect=lambda name:
-                         "fixture-pdfinfo" if name == "pdfinfo" else real_which(name)),
-            patch.object(build, "build_documentation", side_effect=self.generated_documentation),
+            patch.object(
+                build.shutil,
+                "which",
+                side_effect=lambda name: (
+                    "fixture-pdfinfo" if name == "pdfinfo" else real_which(name)
+                ),
+            ),
+            patch.object(
+                build, "build_documentation", side_effect=self.generated_documentation
+            ),
         ]
         for patcher in patchers:
             patcher.start()
             self.addCleanup(patcher.stop)
 
     def run_git(self, *args):
-        return subprocess.run(["git", *args], cwd=self.directory, text=True,
-                              capture_output=True, check=True)
+        return subprocess.run(
+            ["git", *args],
+            cwd=self.directory,
+            text=True,
+            capture_output=True,
+            check=True,
+        )
 
     def commit(self):
         self.run_git("add", ".")
         hooks = self.directory.parent / "empty-hooks"
         hooks.mkdir(exist_ok=True)
-        self.run_git("-c", "user.name=Release Tests", "-c", "user.email=release@example.invalid",
-                     "-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + str(hooks),
-                     "commit", "--quiet", "--message", "Release fixture")
+        self.run_git(
+            "-c",
+            "user.name=Release Tests",
+            "-c",
+            "user.email=release@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "core.hooksPath=" + str(hooks),
+            "commit",
+            "--quiet",
+            "--message",
+            "Release fixture",
+        )
 
     def write_ini(self):
         (self.directory / "bibupdate.ini").write_text(
@@ -105,38 +143,55 @@ class ReleaseTests(unittest.TestCase):
 
     def assert_failed(self, label):
         failures = self.checks(skip_tests=True)
-        self.assertTrue(any(message.startswith(label + ":") for message in failures), failures)
+        self.assertTrue(
+            any(message.startswith(label + ":") for message in failures), failures
+        )
 
     def test_ready_release_runs_tests_and_packages_the_checked_files(self):
         (self.directory / "bibupdate.tar.gz").write_bytes(b"old archive")
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertTrue(build.release(self.directory))
         with tarfile.open(self.directory / "bibupdate.tar.gz") as package:
-            self.assertEqual(package.extractfile("bibupdate/bibupdate.py").read(),
-                             (self.directory / "bibupdate.py").read_bytes())
-        self.assertIn("version=1.2.3\n", (self.directory / "bibupdate.ctan").read_text())
+            self.assertEqual(
+                package.extractfile("bibupdate/bibupdate.py").read(),
+                (self.directory / "bibupdate.py").read_bytes(),
+            )
+        self.assertIn(
+            "version=1.2.3\n", (self.directory / "bibupdate.ctan").read_text()
+        )
 
     def test_check_only_does_not_write_release_files(self):
-        before = {name: (self.directory / name).read_bytes() for name in build.CTAN_FILES}
+        before = {
+            name: (self.directory / name).read_bytes() for name in build.CTAN_FILES
+        }
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertTrue(build.release(self.directory, check_only=True))
-        self.assertEqual(before, {name: (self.directory / name).read_bytes() for name in build.CTAN_FILES})
+        self.assertEqual(
+            before,
+            {name: (self.directory / name).read_bytes() for name in build.CTAN_FILES},
+        )
         self.assertFalse((self.directory / "bibupdate.tar.gz").exists())
         self.assertFalse((self.directory / "bibupdate.ctan").exists())
 
     def test_old_archive_is_removed_before_checks_even_when_they_fail(self):
         archive = self.directory / "bibupdate.tar.gz"
+
         def failed_checks(directory, skip_tests=False):
             self.assertEqual(directory, self.directory)
             self.assertFalse(archive.exists())
             return ["Readiness failure"]
+
         for check_only in [False, True]:
             with self.subTest(check_only=check_only):
                 archive.write_bytes(b"old archive")
-                with patch.object(build, "check_release", side_effect=failed_checks), \
-                     patch.object(build, "build_ctan_package") as package, \
-                     contextlib.redirect_stdout(io.StringIO()):
-                    self.assertFalse(build.release(self.directory, check_only=check_only))
+                with (
+                    patch.object(build, "check_release", side_effect=failed_checks),
+                    patch.object(build, "build_ctan_package") as package,
+                    contextlib.redirect_stdout(io.StringIO()),
+                ):
+                    self.assertFalse(
+                        build.release(self.directory, check_only=check_only)
+                    )
                 package.assert_not_called()
                 self.assertFalse(archive.exists())
 
@@ -173,7 +228,9 @@ class ReleaseTests(unittest.TestCase):
         self.metadata["version"] = "1.2.0"
         self.write_ini()
         (self.directory / "CHANGES.md").write_text("**v1.2** -- CTAN release\n")
-        self.assertFalse(any(f.startswith("Changelog:") for f in self.checks(skip_tests=True)))
+        self.assertFalse(
+            any(f.startswith("Changelog:") for f in self.checks(skip_tests=True))
+        )
 
     def test_changelog_title_and_badges_can_precede_the_version_heading(self):
         for heading in ["## Version 1.2.3 - 2020-11-02", "**v1.2.3** -- CTAN release"]:
@@ -181,9 +238,15 @@ class ReleaseTests(unittest.TestCase):
                 (self.directory / "CHANGES.md").write_text(
                     "[![Version](https://img.shields.io/badge/version-9.9.9-success)](https://example.invalid/)\n"
                     "[![Python](https://img.shields.io/badge/python-3.9-important)](https://example.invalid/)\n"
-                    "\n# **BibUpdate** - Change log\n\n" + heading + "\n\n- Release notes\n"
+                    "\n# **BibUpdate** - Change log\n\n"
+                    + heading
+                    + "\n\n- Release notes\n"
                 )
-                self.assertFalse(any(f.startswith("Changelog:") for f in self.checks(skip_tests=True)))
+                self.assertFalse(
+                    any(
+                        f.startswith("Changelog:") for f in self.checks(skip_tests=True)
+                    )
+                )
 
     def test_first_version_heading_must_match_even_if_a_later_heading_matches(self):
         (self.directory / "CHANGES.md").write_text(
@@ -221,16 +284,22 @@ class ReleaseTests(unittest.TestCase):
 
     def test_old_pdf_and_unresolved_references_are_reported(self):
         os.utime(self.directory / "bibupdate.pdf", (1, 1))
-        (self.directory / "bibupdate.log").write_text("LaTeX Warning: There were undefined references.\n")
+        (self.directory / "bibupdate.log").write_text(
+            "LaTeX Warning: There were undefined references.\n"
+        )
         self.assert_failed("Manual")
         self.assert_failed("LaTeX log")
 
     def test_wrong_pdf_version_is_reported(self):
         original = subprocess.run
+
         def wrong_version(command, **kwargs):
             if command[0] == "fixture-pdfinfo":
-                return subprocess.CompletedProcess(command, 0, "Title: bibupdate - 0.0.0\nPages: 1\n", "")
+                return subprocess.CompletedProcess(
+                    command, 0, "Title: bibupdate - 0.0.0\nPages: 1\n", ""
+                )
             return original(command, **kwargs)
+
         with patch.object(build.subprocess, "run", side_effect=wrong_version):
             self.assert_failed("Manual")
 
@@ -246,31 +315,50 @@ class ReleaseTests(unittest.TestCase):
     def test_empty_test_discovery_is_a_failure(self):
         (self.directory / "tests/test_smoke.py").write_text("# No test cases\n")
         self.commit()
-        self.assertTrue(any(f.startswith("Test suite:") and "no tests" in f
-                            for f in self.checks()))
+        self.assertTrue(
+            any(f.startswith("Test suite:") and "no tests" in f for f in self.checks())
+        )
 
     def test_force_overrides_readiness_failures_but_not_missing_package_files(self):
         (self.directory / "untracked.txt").write_text("Work in progress")
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertTrue(build.release(self.directory, force=True, skip_tests=True))
-            self.assertFalse(build.release(self.directory, force=True, check_only=True, skip_tests=True))
+            self.assertFalse(
+                build.release(
+                    self.directory, force=True, check_only=True, skip_tests=True
+                )
+            )
             (self.directory / "bibupdate.pdf").unlink()
             with self.assertRaises(FileNotFoundError):
                 build.release(self.directory, force=True, skip_tests=True)
 
-    @unittest.skipUnless(os.name == "posix" and shutil.which("sh"), "Requires the POSIX shell launcher")
+    @unittest.skipUnless(
+        os.name == "posix" and shutil.which("sh"), "Requires the POSIX shell launcher"
+    )
     def test_wrapper_forwards_arguments_when_run_outside_the_source_directory(self):
-        shutil.copy2(Path(build.__file__).with_name("make_release"), self.directory / "make_release")
-        (self.directory / "setup.py").write_text("import json,sys\nprint(json.dumps(sys.argv[1:]))\n")
+        shutil.copy2(
+            Path(build.__file__).with_name("check_release"),
+            self.directory / "check_release",
+        )
+        (self.directory / "setup.py").write_text(
+            "import json,sys\nprint(json.dumps(sys.argv[1:]))\n"
+        )
         for flags in [["--check-only", "--skip-tests"], ["-m"], ["-t"], ["-mt"]]:
             with self.subTest(flags=flags):
-                result = subprocess.run(["sh", str(self.directory / "make_release"), *flags],
-                                        cwd=self.directory.parent, text=True, capture_output=True, check=True)
+                result = subprocess.run(
+                    ["sh", str(self.directory / "check_release"), *flags],
+                    cwd=self.directory.parent,
+                    text=True,
+                    capture_output=True,
+                    check=True,
+                )
                 self.assertEqual(json.loads(result.stdout), ["release", *flags])
 
     def test_cli_returns_failure_status_for_failed_check_only(self):
-        with patch.object(build.sys, "argv", ["setup.py", "release", "--check-only"]), \
-             patch.object(build, "release", return_value=False) as release:
+        with (
+            patch.object(build.sys, "argv", ["setup.py", "release", "--check-only"]),
+            patch.object(build, "release", return_value=False) as release,
+        ):
             with self.assertRaises(SystemExit) as result:
                 build.main()
         self.assertEqual(result.exception.code, 1)
@@ -279,26 +367,47 @@ class ReleaseTests(unittest.TestCase):
 
 class MaintenanceTests(unittest.TestCase):
     def run_actions(self, *flags):
-        with patch.object(build.sys, "argv", ["setup.py", "release", *flags]), \
-             contextlib.redirect_stdout(io.StringIO()) as output:
+        with (
+            patch.object(build.sys, "argv", ["setup.py", "release", *flags]),
+            contextlib.redirect_stdout(io.StringIO()) as output,
+        ):
             build.main()
         return output.getvalue()
 
     def test_actions_run_only_requested_work_in_manual_then_tests_order(self):
         for flags, expected in [
-            (("-m",), ["manual"]), (("--manual",), ["manual"]),
-            (("-t",), ["tests"]), (("--tests",), ["tests"]),
-            (("-mt",), ["manual", "tests"]), (("-tm",), ["manual", "tests"]),
+            (("-m",), ["manual"]),
+            (("--manual",), ["manual"]),
+            (("-t",), ["tests"]),
+            (("--tests",), ["tests"]),
+            (("-mt",), ["manual", "tests"]),
+            (("-tm",), ["manual", "tests"]),
         ]:
             calls = []
+
             def run_tests():
                 calls.append("tests")
                 return "Ran 1 test in 0.001s; OK"
-            with self.subTest(flags=flags), \
-                 patch.object(build, "build_documentation", side_effect=lambda: calls.append("manual")), \
-                 patch.object(build, "run_tests", side_effect=run_tests), \
-                 patch.object(build, "release", side_effect=AssertionError("Release checks attempted")), \
-                 patch.object(build, "build_ctan_package", side_effect=AssertionError("Packaging attempted")):
+
+            with (
+                self.subTest(flags=flags),
+                patch.object(
+                    build,
+                    "build_documentation",
+                    side_effect=lambda: calls.append("manual"),
+                ),
+                patch.object(build, "run_tests", side_effect=run_tests),
+                patch.object(
+                    build,
+                    "release",
+                    side_effect=AssertionError("Release checks attempted"),
+                ),
+                patch.object(
+                    build,
+                    "build_ctan_package",
+                    side_effect=AssertionError("Packaging attempted"),
+                ),
+            ):
                 output = self.run_actions(*flags)
             self.assertEqual(calls, expected)
             self.assertNotIn("\033[", output)
@@ -311,12 +420,18 @@ class MaintenanceTests(unittest.TestCase):
             tests = directory / "tests"
             tests.mkdir()
             test = tests / "test_smoke.py"
-            test.write_text("import unittest\nclass Smoke(unittest.TestCase):\n"
-                            "    def test_failure(self): self.fail('intentional failure')\n")
+            test.write_text(
+                "import unittest\nclass Smoke(unittest.TestCase):\n"
+                "    def test_failure(self): self.fail('intentional failure')\n"
+            )
             original = build.run_tests
-            with patch.object(build, "run_tests", side_effect=lambda: original(directory)), \
-                 contextlib.redirect_stderr(io.StringIO()) as errors, \
-                 self.assertRaises(SystemExit) as result:
+            with (
+                patch.object(
+                    build, "run_tests", side_effect=lambda: original(directory)
+                ),
+                contextlib.redirect_stderr(io.StringIO()) as errors,
+                self.assertRaises(SystemExit) as result,
+            ):
                 self.run_actions("-t")
             self.assertEqual(result.exception.code, 1)
             self.assertIn("intentional failure", errors.getvalue())
@@ -324,10 +439,16 @@ class MaintenanceTests(unittest.TestCase):
             self.assertFalse((directory / "bibupdate.tar.gz").exists())
 
     def test_failed_manual_build_stops_combined_action_with_failure_status(self):
-        with patch.object(build, "build_documentation", side_effect=subprocess.CalledProcessError(1, "latexmk")), \
-             patch.object(build, "run_tests") as tests, \
-             contextlib.redirect_stderr(io.StringIO()) as errors, \
-             self.assertRaises(SystemExit) as result:
+        with (
+            patch.object(
+                build,
+                "build_documentation",
+                side_effect=subprocess.CalledProcessError(1, "latexmk"),
+            ),
+            patch.object(build, "run_tests") as tests,
+            contextlib.redirect_stderr(io.StringIO()) as errors,
+            self.assertRaises(SystemExit) as result,
+        ):
             self.run_actions("-mt")
         self.assertEqual(result.exception.code, 1)
         tests.assert_not_called()
@@ -335,9 +456,11 @@ class MaintenanceTests(unittest.TestCase):
 
     def test_maintenance_actions_reject_release_only_flags(self):
         for flags in [("-m", "-c"), ("-t", "-s"), ("-mt", "-f")]:
-            with self.subTest(flags=flags), \
-                 contextlib.redirect_stderr(io.StringIO()), \
-                 self.assertRaises(SystemExit) as result:
+            with (
+                self.subTest(flags=flags),
+                contextlib.redirect_stderr(io.StringIO()),
+                self.assertRaises(SystemExit) as result,
+            ):
                 self.run_actions(*flags)
             self.assertEqual(result.exception.code, 2)
 
