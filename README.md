@@ -510,6 +510,13 @@ print the program version and exit
   timeouts produce warnings, and processing continues. A missed lookup does
   not prove that the paper is absent from the database.
 
+## Authorship
+
+The initial versions of this program up to a preliminary version of
+v2.0.0 were written by Andrew Mathas. Fran Burstall contributed 
+code for using mref. From v2.0.0, BibUpdate polished and
+improved using ChatGPT.
+
 ## Tests
 
 The files in `tests/` contain automated checks to catch bugs after changes:
