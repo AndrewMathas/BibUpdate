@@ -58,7 +58,7 @@ default_metadata = {
     "author_email": "andrew.mathas@gmail.com",
     "copyright": "2012-2026",  # @bump@
     "description": "Update bibtex files: syncing with the AMS and the arXiv, managing merging and duplicates",
-    "keywords": "bibtex, mrlookup, MathSciNet, [LaTeX]",
+    "keywords": "bibtex, mrlookup, MathSciNet, LaTeX",
     "license": "GNU General Public License, Version 3, 29 June 2007",
     "name": "Andrew Mathas",
     "program": "bibupdate",
