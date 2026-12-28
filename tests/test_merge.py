@@ -210,7 +210,9 @@ class MergeTests(unittest.TestCase):
                 with contextlib.redirect_stderr(io.StringIO()) as errors, self.assertRaises(SystemExit):
                     self.run_cli("--merge", self.first, self.second, self.third,
                                  "-t", self.tex, "--output", self.output)
-                self.assertIn(str(self.second), errors.getvalue())
+                # OSError quotes the filename, escaping Windows backslashes.
+                expected_path = repr(str(self.second)) if contents is None else str(self.second)
+                self.assertIn(expected_path, errors.getvalue())
                 self.assertEqual(self.output.read_text(), "Existing output")
                 self.assertEqual(self.tex.read_text(), r"\cite{Alias}")
                 self.assertFalse(self.backup(self.tex).exists())

@@ -172,7 +172,7 @@ class TexFileTests(unittest.TestCase):
         self.assertFalse(self.backup(self.tex).exists())
         self.assertIn("Ambiguous citation 'Same'", log)
         self.assertIn("Smith2020", log)
-        self.assertIn("left unchanged", log)
+        self.assertRegex(log, r"left\s+unchanged")
         self.assertIn("@article{Smith2020,", self.output.read_text())
 
     def test_only_unambiguous_alias_follows_final_renamed_survivor(self):

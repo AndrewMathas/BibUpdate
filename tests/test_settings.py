@@ -44,8 +44,10 @@ class SettingsTests(unittest.TestCase):
     def test_chained_relative_symlinks_use_metadata_beside_the_target(self):
         intermediate = self.bin.parent / "links"
         intermediate.mkdir()
-        self.symlink(intermediate / "launcher", "../scripts/bibupdate/bibupdate.py")
-        launcher = self.symlink(self.bin / "bibupdate", "../links/launcher")
+        # Relative symlink targets need native separators on Windows.
+        self.symlink(intermediate / "launcher", Path("../scripts/bibupdate/bibupdate.py"))
+        launcher = self.symlink(self.bin / "bibupdate", Path("../links/launcher"))
+        self.assertEqual(launcher.resolve(strict=True), self.script.resolve(strict=True))
         self.assertIn("version 9.8.7:", self.run_script(launcher))
 
     def test_standalone_script_uses_embedded_metadata_without_an_ini_file(self):
