@@ -82,10 +82,10 @@ def readme_markdown():
     version = quote(bibupdate.bibup.version.replace("-", "--"), safe="")
     badges = (
         "[![Version](https://img.shields.io/badge/version-%s-success)](%s)\n"
-        "[![LaTeX](https://img.shields.io/badge/LaTeX-008080?logo=latex&logoColor=fff&style=flat)](https://latex-project.org/)\n"
         "[![CTAN](https://img.shields.io/ctan/v/bibupdate?color=blue)](https://ctan.org/pkg/bibupdate)\n"
+        "![GitHub Release Date](https://img.shields.io/github/release-date/AndrewMathas/bibupdate?label=released&color=red)\n"
         "[![Requires Python 3.9+](https://img.shields.io/badge/requires-python3.9%%2B-important)](https://www.python.org/)\n"
-        "![GitHub Release Date](https://img.shields.io/github/release-date/AndrewMathas/bibupdate?label=released&color=red)"
+        "[![LaTeX](https://img.shields.io/badge/LaTeX-008080?logo=latex&logoColor=fff&style=flat)](https://latex-project.org/)\n"
     ) % (version, bibupdate.bibup.url)
     testing = """## Tests
 
@@ -101,6 +101,8 @@ The files in `tests/` contain automated checks to catch bugs after changes:
   ambiguous keys and backups during duplicate cleanup.
 - [test_threads_output.py](tests/test_threads_output.py): parallel lookups,
   output formatting, colours, and quiet/check modes.
+- [test_audit_regressions.py](tests/test_audit_regressions.py): source preservation,
+  mathematical matching, path aliases and rollback after failed saves.
 - [test_documentation.py](tests/test_documentation.py): documentation generation
   and preservation of handwritten manual text.
 - [test_ctan.py](tests/test_ctan.py): release archive contents and CTAN upload
@@ -121,11 +123,15 @@ Documentation checks require Pandoc and latexmk.
 
 ## Rebuilding the documentation
 
-The built-in help in `bibupdate.py` is the source for `README.md` and the
-marked, generated regions of the manual. The title page, styling and text
-outside those regions can be edited directly.
+The argument parser in `bibupdate.py` supplies option names and brief help.
+The long-help text supplies the fuller explanations. New options automatically
+appear in the overview and receive a brief description if they have no detailed
+option heading yet. Add a `####` heading naming the option to replace that
+fallback with a fuller explanation. Rebuilds compose this text without editing
+the Python source, and preserve existing detailed explanations and handwritten
+manual regions. View the same long help with `bibupdate -hh` or `bibupdate --Help`.
 
-Run `./make_release -m`, or python3 setup.py readme`,  to refresh both
+Run `./make_release -m`, or `python3 setup.py readme`, to refresh both
 `README.md` and to compile `bibupdate.pdf`. This requires python, pandoc,
 and `latexmk`. Use `--no-pdf` to refresh only the sources; `docs` is an
 alias for `readme`.
@@ -207,7 +213,7 @@ checks. Both commands prepare files locally; upload separately using
 `ctanupload -F bibupdate.ctan` from the source directory.
 
 """
-    readme = badges + "\n\n" + bibupdate.__doc__
+    readme = badges + "\n\n" + bibupdate.long_help()
     return readme.replace("## Licence\n", testing + "## Licence\n", 1)
 
 
@@ -228,7 +234,7 @@ def build_documentation(directory=ROOT, make_pdf=True):
     document = json.loads(
         subprocess.run(
             [pandoc, "--from=gfm", "--to=json"],
-            input=bibupdate.__doc__,
+            input=bibupdate.long_help(),
             text=True,
             capture_output=True,
             check=True,
@@ -301,7 +307,7 @@ def build_documentation(directory=ROOT, make_pdf=True):
         )
 
     body = latex_fragment(blocks[:licence_start])
-    licence = latex_fragment(blocks[licence_start:])
+    licence = r"\Needspace{12\baselineskip}" + "\n" + latex_fragment(blocks[licence_start:])
     preamble = r"""\usepackage[T1]{fontenc}
 \usepackage{needspace}
 \providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}

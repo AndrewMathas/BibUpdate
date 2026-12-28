@@ -326,7 +326,7 @@ class OutputTests(unittest.TestCase):
             with self.subTest(mode=mode):
                 log = self.run_cli("--threads", "2", "--all", mode, get_json=response)
                 self.assertIn("[MR3868004]", log)
-                self.assertIn("year = {2019}", self.output.read_text())
+                self.assertEqual(next(b.source_entries(self.output.read_text()))["year"], "2019")
 
     def test_invalid_thread_counts_are_rejected(self):
         for count in ["0", "-1", "two", "1.5"]:
@@ -359,6 +359,9 @@ class ThreadingTests(unittest.TestCase):
                 self.key = key
 
             def has_valid_pub_type(self):
+                return True
+
+            def selected_for_update(self):
                 return True
 
             def mrlookup(self):

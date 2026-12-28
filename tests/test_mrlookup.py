@@ -15,7 +15,7 @@ ORIGINAL = """@ARTICLE{AMRW:KoszulDuality,
   journal = {J. Amer. Math. Soc.},
   year = {2018},
   pages = {in press},
-  doi = {10.1090/jams/905}
+  doi = {10.1090/jams/905},
 }
 """
 

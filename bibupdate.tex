@@ -154,10 +154,11 @@ merging and duplicates
 \subsection*{Usage:}\label{usage}
 
 \begin{Verbatim}[breaklines=true,fontsize=\small]
-bibupdate [-h|-H] [-a] [-x] [-c] [-k] [-i FIELDS] [-l LOG]
+bibupdate [-h|-hh|-H] [-a] [-x] [-c] [-i FIELDS] [-l LOG]
           [-m | -M | -n] [-o] [-q] [--threads N] [-w LEN]
           [--deduplicate] [--remove-duplicate-papers] [--rename-duplicate-keys]
           [--list-duplicates] [--list-papers] [--list-keys]
+          [-u TYPE [TYPE ...]] [-k KEY [KEY ...]]
           [-t FILE.tex [FILE.tex ...]]
           [--output FILE.bib] bibtexfile [outputfile]
 bibupdate --merge [options] FILE.bib FILE.bib [FILE.bib ...]
@@ -183,8 +184,8 @@ each paper in the \href{http://arxiv.org/}{arXiv} and add
 that it finds. In addition,
 \href{https://github.com/AndrewMathas/BibUpdate}{bibupdate} is able to
 merge bibliography files, removing duplicate papers and keys in the
-process and, optionally, updating citations to renamed duplicate keys in
-\href{https://latex-project.org/}{LaTeX} files.
+process and, optionally, updating citations in
+\href{https://latex-project.org/}{LaTeX} files to use the new keys.
 
 By default, \href{https://github.com/AndrewMathas/BibUpdate}{bibupdate}
 does not change your original file. Instead, it writes the updated
@@ -193,62 +194,69 @@ entries to a new file, with the filename given by adding an
 \emph{updated\_file.bib}. To update the bib file in place, use
 \texttt{-\/-overwrite}, or give an output filename. Existing output
 files are backed up with \texttt{.bak} extensions, but
-\texttt{-\/-overwrite} should still be used with care.
+\texttt{-\/-overwrite} should still be used with care because you can
+potentially lose \href{http://www.bibtex.org/}{BibTeX} entries from your
+files.
 
 \subsection*{Options by task:}\label{options-by-task}
 
 \subsubsection*{Updating and checking}\label{updating-and-checking}
 
 \begin{Verbatim}[breaklines=true,fontsize=\small]
--m, --mrlookup        use mrlookup to update bibtex entries (default)
--M, --mathscinet      use mathscinet to update bibtex entries (less flexible)
--n, --mref            use mref to update bibtex entries
--a, --all             update or validate ALL BibTeX entries
--x, --arxiv           add arXiv eprint fields to entries
--c, --check           check all entries and report duplicates without writing a file
+-m, --mrlookup          use mrlookup to update bibtex entries (default)
+-M, --mathscinet        use mathscinet to update bibtex entries (less flexible)
+-n, --mref              use mref to update bibtex entries
+-a, --all               update or validate ALL BibTeX entries
+-x, --arxiv             add arXiv eprint fields to entries
+-u, --update TYPE [TYPE ...]
+                        add to list of publication types to update
+-k, --keys KEY [KEY ...]
+                        force updates for the specified list of citation keys
+-c, --check             check all entries and report duplicates without writing a file
+--threads N             number of simultaneous AMS lookups (default: 1; try 2)
 \end{Verbatim}
 
-\subsubsection*{Duplicate listing}\label{duplicate-listing}
+\subsubsection*{Duplicate BibTeX
+entries}\label{duplicate-bibtex-entries}
 
 \begin{Verbatim}[breaklines=true,fontsize=\small]
---list-duplicates     list duplicate papers and keys without writing a file
---list-papers         list duplicate papers only
---list-keys           list repeated citation keys only
+--list-duplicates       list duplicate papers and citation keys without changing file
+--list-papers           list duplicate papers
+--list-keys             list repeated citation keys
 \end{Verbatim}
 
-\subsubsection*{Duplicate cleanup}\label{duplicate-cleanup}
+\subsubsection*{Cleaning up duplicate
+entries}\label{cleaning-up-duplicate-entries}
 
 \begin{Verbatim}[breaklines=true,fontsize=\small]
---deduplicate         remove duplicate papers and rename repeated keys
+--deduplicate           remove duplicate papers and rename repeated keys
 --remove-duplicate-papers
-                      remove duplicate papers, keeping the first
---rename-duplicate-keys
-                      rename repeated keys using authors and year
---merge               merge two or more .bib files and clean up duplicates
+                        remove duplicate papers, keeping the first entry
+--rename-duplicate-keys rename repeated keys using authors and year
+--merge                 merge two or more .bib files, removing duplicates
 -t, --texfile FILE.tex [FILE.tex ...]
-                      update citations in listed TeX files during cleanup
+                        update citations in the listed TeX files during cleanup (creataing backups)
 \end{Verbatim}
 
 \subsubsection*{Output and formatting}\label{output-and-formatting}
 
 \begin{Verbatim}[breaklines=true,fontsize=\small]
---output FILE.bib     write the bibliography to this file
--o, --overwrite       update/overwrite the bibtex file (use with care)
--i FIELDS, --ignored-fields FIELDS
-                      space-separated list of bibtex fields to ignore
--k, --keep-fonts      do NOT replace fonts \Bbb, \germ and \scr in titles
--w LEN, --wrap LEN    wrap bibtex fields to specified width
---threads N           number of concurrent AMS lookups (default: 1)
+--output FILE.bib       name of the updated bibliography file (usable with --merge)
+-o, --overwrite         overwrite the existing bibtex file
+-i, --ignored-fields FIELDS
+                        space-separated list of BibTeX fields to omit (default: coden mrreviewer)
+--keep-fonts            do NOT replace fonts \Bbb, \germ and \scr in titles
+-w, --wrap LEN          wrap BibTeX fields to specified width
 \end{Verbatim}
 
 \subsubsection*{Help and logging}\label{help-and-logging}
 
 \begin{Verbatim}[breaklines=true,fontsize=\small]
--h, --help            show grouped options and exit
--H, --Help            print full program description
--l LOG, --log LOG     log messages to specified file (defaults to stdout)
--q, --quiet           brief updates and missed lookups
--qq                   only print errors
+-h, --help              show command-line options and exit
+-hh, -H, --Help         print expanded help
+-l, --log LOG           log messages to specified file (defaults to stdout)
+-q, --quiet             print brief updates and failed lookups; repeat for errors only
+-v, --version           print the program version and exit
 \end{Verbatim}
 
 As described below, you should check the updated \texttt{.bib} file for
@@ -301,7 +309,9 @@ the entry in the \href{http://www.bibtex.org/}{BibTeX} file using the
 field values returned by an
 \href{https://mathscinet.ams.org/mathscinet/freetools/mrlookup}{mrlookup}
 search, except for the citation key and any fields excluded by
-\texttt{-\/-ignored-fields}. Any fields that are not returned by
+\texttt{-\/-ignored-fields}. The publication type is also updated (for
+example, from \texttt{@misc} to \texttt{@article}). Any fields that are
+not returned by
 \href{https://mathscinet.ams.org/mathscinet/freetools/mrlookup}{mrlookup},
 such as \texttt{eprint}, are retained. By default, a message is printed
 whenever an entry in the database is changed. If the title of the
@@ -414,13 +424,70 @@ Update or validate ALL BibTeX entries
 
 \end{BibUpdateOptionDescription}
 
+\BibUpdateOptionHeading*{\texorpdfstring{\texttt{-u,\ -\/-update\ TYPE\ {[}TYPE\ ...{]}}}{-u, -\/-update TYPE {[}TYPE ...{]}}}\label{-u---update-type-type-}
+
+\begin{BibUpdateOptionDescription}
+
+Add recognised publication types to the default update list
+(\texttt{article}, \texttt{book}, \texttt{inproceedings} and
+\texttt{incollection}). This does not force updates of entries that
+already have an \texttt{mrnumber}; use \texttt{-a} or \texttt{-k} to
+override that skip. Types are case-insensitive. Lists stop at a filename
+or another option, and the option can be repeated:
+
+\begin{Verbatim}[breaklines=true,fontsize=\small]
+bibupdate -u misc unpublished papers.bib
+bibupdate papers.bib -u misc unpublished
+\end{Verbatim}
+
+\end{BibUpdateOptionDescription}
+
+\BibUpdateOptionHeading*{\texorpdfstring{\texttt{-k,\ -\/-keys\ KEY\ {[}KEY\ ...{]}}}{-k, -\/-keys KEY {[}KEY ...{]}}}\label{-k---keys-key-key-}
+
+\begin{BibUpdateOptionDescription}
+
+Update the BibTeX entries for the specified list of citation keys. These
+entries are checked and updated even if they already have an
+\texttt{mrnumber}, or are have a non-standard publication type. Citation
+keys are case-sensitive, with missing keys producing a warning.
+
+\begin{Verbatim}[breaklines=true,fontsize=\small]
+bibupdate -k FayersSpeyer:colremoval alsw25 papers.bib
+bibupdate papers.bib -k FayersSpeyer:colremoval alsw25
+bibupdate -k FayersSpeyer:colremoval -k alsw25 papers.bib
+\end{Verbatim}
+
+More than one citation key can be given, with keys being read up
+untilthe next option or a \texttt{.bib} filename. Use \texttt{-\/-} to
+separate keys from a bibliography file whose filename des not have
+a\texttt{.bib} extension. The \texttt{-\/-keys} options also also be
+used multiple times. Citation keys that end in \texttt{.bib} can be
+specified by using an equals sign:
+
+\begin{Verbatim}[breaklines=true,fontsize=\small]
+bibupdate --keys=that-key.bib papers.bib
+\end{Verbatim}
+
+The \texttt{-k} option works with \texttt{-m}, \texttt{-M}, \texttt{-n},
+\texttt{-x}, \texttt{-o}, \texttt{-\/-threads}, and \texttt{-\/-check}.
+With \texttt{-x}, selected entries are checked even when they already
+have an \texttt{eprint}. With \texttt{-\/-check}, only selected entries
+are checked for updates and no output file is written. \texttt{-a} does
+not expand the selection beyond the listed keys. With \texttt{-M}, a
+usable MR number is still required. Unknown publication types remain
+unsupported. \texttt{-k} cannot be combined with duplicate listing,
+cleanup, or merging options.
+
+\end{BibUpdateOptionDescription}
+
 \BibUpdateOptionHeading*{\texorpdfstring{\texttt{-x,\ -\/-arxiv}}{-x, -\/-arxiv}}\label{-x---arxiv}
 
 \begin{BibUpdateOptionDescription}
 
-Update the arXiv entry for each paper
+Update the \href{http://arxiv.org/}{arXiv} entry for each paper
 
-When the paper is found, add \texttt{eprint} and \texttt{archiveprefix}
+When a paper is found on the \href{http://arxiv.org/}{arXiv}, the
+\texttt{-x} option adds \texttt{eprint} and \texttt{archiveprefix}
 fields to the \href{http://www.bibtex.org/}{BibTeX} entry:
 
 \begin{Verbatim}[breaklines=true,fontsize=\small]
@@ -462,13 +529,21 @@ This option implies \texttt{-\/-all}.
 
 Number of concurrent AMS lookups
 
-Use \texttt{-\/-threads\ N} to run \texttt{N} searches in parallel.
-\href{http://arxiv.org/}{arXiv} lookups remain sequential and keep their
-delay between requests, regardless of the thread count.
+Use \texttt{-\/-threads\ N} to run \texttt{N} AMS searches in parallel.
+In accordance with the \href{http://arxiv.org/}{arXiv} policy,
+\href{http://arxiv.org/}{arXiv} lookups remain sequential, with a delay
+between requests.
 
 \end{BibUpdateOptionDescription}
 
-\subsubsection*{Duplicate listing}\label{duplicate-listing-1}
+\subsubsection*{Duplicate BibTeX
+entries}\label{duplicate-bibtex-entries-1}
+
+It is not uncommon for large BibTeX files to contain multiple entries
+for the same paper, and for it to use the same citation key for
+difference papers.
+\href{https://github.com/AndrewMathas/BibUpdate}{bibupdate} provides
+tools for finding and fixing such duplicates.
 
 \BibUpdateOptionHeading*{\texorpdfstring{\texttt{-\/-list-duplicates}}{-\/-list-duplicates}}\label{--list-duplicates}
 
@@ -488,7 +563,9 @@ List duplicate papers only, including possible title-and-author matches
 Two entries are treated as the same paper if they share a DOI, an MR
 number or an arXiv identifier. As a fallback, entries whose normalized
 titles and author lists (surnames and first initials) agree are reported
-as \emph{possible} duplicates. Entries linked through a chain of such
+as \emph{possible} duplicates. Conflicting DOI, MR number or arXiv
+identifiers keep entries separate, and mathematical distinctions in
+titles are preserved. Entries linked through a chain of compatible
 matches are grouped together. The same rules are used by
 \texttt{-\/-check}, \texttt{-\/-remove-duplicate-papers} and
 \texttt{-\/-deduplicate}.
@@ -503,7 +580,14 @@ List repeated citation keys only
 
 \end{BibUpdateOptionDescription}
 
-\subsubsection*{Duplicate cleanup}\label{duplicate-cleanup-1}
+\subsubsection*{Cleaning up duplicate
+entries}\label{cleaning-up-duplicate-entries-1}
+
+The command-line options below can be used to remove duplicate entries
+in a BibTeX file, to remove repeated citation keys, and to merge
+multiple \href{http://www.bibtex.org/}{BibTeX} files. Use \texttt{-t} to
+update the citation keys in \href{https://latex-project.org/}{LaTeX}
+files that use these citation keys.
 
 \BibUpdateOptionHeading*{\texorpdfstring{\texttt{-\/-deduplicate}}{-\/-deduplicate}}\label{--deduplicate}
 
@@ -571,13 +655,14 @@ Merge two or more BibTeX files, removing duplicate papers and keys
 
 The input files must have a \texttt{.bib} extension and are processed in
 the order given. When removing duplicates, the rules used by
-\texttt{-\/-deduplicate} apply: the first copy of each paper and key is
-kept, and any repeated keys are renamed using the
-authors\textquotesingle{} names and the publication year. Fields missing
-from the first copy are added from later entries, with earlier values
-having precedence. Retained entries, comments, preambles and string
-macros keep their original formatting; macros are not expanded for
-duplicate matching.
+\texttt{-\/-deduplicate} apply: the frst
+\href{http://www.bibtex.org/}{BibTeX} entry for each paper, and each
+key, arekept, with any repeated keys being renamed using the
+authors\textquotesingle{} names and the publication year. Any fields
+that are not in the first \href{http://www.bibtex.org/}{BibTeX} entry
+are added from later entries, with earlier values having precedence.
+Retained entries, comments, preambles and string macros keep their
+original formatting. Macros are not expanded for duplicate matching.
 
 Merging is offline and cannot be combined with \texttt{-\/-check} or
 duplicate listing options.
@@ -595,8 +680,8 @@ bibupdate --merge first.bib second.bib --output combined.bib
 bibupdate --merge first.bib second.bib -t paper.tex --output combined.bib
 \end{Verbatim}
 
-Use \texttt{-t}/\texttt{-\/-texfile} to update unambiguous citations in
-associated \href{https://latex-project.org/}{LaTeX} files, which are
+Use \texttt{-t}/\texttt{-\/-texfile} to update unambiguous citation keys
+in associated \href{https://latex-project.org/}{LaTeX} files, which are
 backed up with \texttt{.bak} extensions.
 
 \end{BibUpdateOptionDescription}
@@ -662,9 +747,13 @@ file given as a second positional argument.
 \begin{BibUpdateOptionDescription}
 
 Overwrite the existing \href{http://www.bibtex.org/}{BibTeX} file with
-the updated version. The original file is first backed up with a
-\texttt{.bak} extension. This option cannot be combined with
-\texttt{-\/-output}.
+the updated version. The complete output is first written to a temporary
+file beside the destination. After all lookups and writes succeed, the
+original is backed up with a \texttt{.bak} extension and the completed
+output replaces it atomically. Ctrl-C or an error before replacement
+leaves the existing bibliography intact. This protection also applies to
+default and explicitly named output files. This option cannot be
+combined with \texttt{-\/-output}.
 
 \end{BibUpdateOptionDescription}
 
@@ -700,12 +789,15 @@ bibupdate -i "" file.bib                 # do not ignore any fields
 
 \end{BibUpdateOptionDescription}
 
-\BibUpdateOptionHeading*{\texorpdfstring{\texttt{-k,\ -\/-keep-fonts}}{-k, -\/-keep-fonts}}\label{-k---keep-fonts}
+\BibUpdateOptionHeading*{\texorpdfstring{\texttt{-\/-keep-fonts}}{-\/-keep-fonts}}\label{--keep-fonts}
 
 \begin{BibUpdateOptionDescription}
 
-Use \texttt{-k} to retain legacy LaTeX font names in titles. By default,
-the following font substitutions are automatically applied:
+Use \texttt{-\/-keep-fonts} to retain legacy
+\href{https://latex-project.org/}{LaTeX} font names in titles. By
+default, the following font substitutions are automatically applied when
+\href{https://github.com/AndrewMathas/BibUpdate}{bibupdate} changes the
+\href{http://www.bibtex.org/}{BibTeX} entry for a paper:
 
 \begin{itemize}
 \tightlist
@@ -746,7 +838,7 @@ Print a short list of command-line options
 
 \end{BibUpdateOptionDescription}
 
-\BibUpdateOptionHeading*{\texorpdfstring{\texttt{-H,\ -\/-Help}}{-H, -\/-Help}}\label{-h---help-1}
+\BibUpdateOptionHeading*{\texorpdfstring{\texttt{-hh,\ -H,\ -\/-Help}}{-hh, -H, -\/-Help}}\label{-hh--h---help}
 
 \begin{BibUpdateOptionDescription}
 
@@ -782,27 +874,32 @@ output is a terminal.
 
 \end{BibUpdateOptionDescription}
 
+\BibUpdateOptionHeading*{\texorpdfstring{\texttt{-v,\ -\/-version}}{-v, -\/-version}}\label{-v---version}
+
+\begin{BibUpdateOptionDescription}
+
+print the program version and exit
+
+\end{BibUpdateOptionDescription}
+
 \subsection*{Known issues}\label{known-issues}
 
 \begin{itemize}
 \tightlist
 \item
-  \textbf{BibTeX syntax:} the parser uses regular expressions rather
-  than a full BibTeX grammar. Use brace-delimited entries with one field
-  per line and braced values or simple words. Multiple fields on one
-  line, quoted values, \texttt{\#} concatenation, string-macro
-  expansion, and fields containing \texttt{@} or \texttt{=\{...\}} can
-  be misread or omitted. Inspect the output carefully when using these
-  forms. Duplicate listing and cleanup use a source scanner that
-  preserves quoted and nested values, comments and macros; macros are
-  not expanded for duplicate matching.
+  \textbf{BibTeX syntax:} a shared source scanner preserves quoted and
+  nested values, comments, string macros, \texttt{\#} concatenation and
+  brace or parenthesis delimiters. String macros are not expanded for
+  searching or duplicate matching. Unclosed entries or malformed fields
+  stop processing before the output is replaced.
 \item
   \textbf{Title matching:} capitalization braces and apostrophes are
-  removed before searching and comparing. Mathematics is also removed,
-  which can make distinct titles look similar. TeX commands and accents
-  are not fully decoded, so equivalent spellings can still fail to
-  match. A unique fuzzy title match is a heuristic, not a guarantee that
-  a paper has been correctly identified.
+  removed before searching and comparing. Mathematics is omitted from
+  search queries but kept when matching returned titles. Conflicting
+  formulae, single-letter labels and numbers prevent a match. TeX
+  commands and accents are not fully decoded, so equivalent spellings
+  can still fail to match. A unique fuzzy title match is a heuristic,
+  not a guarantee that a paper has been correctly identified.
 \item
   \textbf{Author names:}
   \href{https://mathscinet.ams.org/mathscinet/freetools/mrlookup}{mrlookup}
@@ -853,6 +950,7 @@ output is a terminal.
   problem.
 
 % BEGIN GENERATED BIBUPDATE LICENCE
+\Needspace{12\baselineskip}
 \subsection*{Licence}\label{licence}
 
 Andrew Mathas

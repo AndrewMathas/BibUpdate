@@ -1,10 +1,20 @@
 [![Version](https://img.shields.io/badge/version-2.1.0-success)](https://github.com/AndrewMathas/BibUpdate)
-[![LaTeX](https://img.shields.io/badge/LaTeX-008080?logo=latex&logoColor=fff&style=flat)](https://latex-project.org/)
 [![CTAN](https://img.shields.io/ctan/v/bibupdate?color=blue)](https://ctan.org/pkg/bibupdate)
-[![Requires Python 3.9+](https://img.shields.io/badge/requires-python3.9%2B-important)](https://www.python.org/)
 ![GitHub Release Date](https://img.shields.io/github/release-date/AndrewMathas/bibupdate?label=released&color=red)
+[![Requires Python 3.9+](https://img.shields.io/badge/requires-python3.9%2B-important)](https://www.python.org/)
+[![LaTeX](https://img.shields.io/badge/LaTeX-008080?logo=latex&logoColor=fff&style=flat)](https://latex-project.org/)
 
 # **BibUpdate** - Change log
+
+## Version 2.2.0 - 2026-12-30
+
+- Adds `-hh` as an alias for the existing `-H` / `--Help` long help
+- Adds `-k` / `--keys` for updating selected citation keys
+- Adds guards to stop files from being deleted when the program is killed
+- Generates option summaries and long-help descriptions from argparse
+- Improves documentation for `-u` / `--update` and `-K` in the README and manual
+- Respects minor mathematical differences when matching titles matching, such as type A versus type B
+- Updates the publication type when accepting an AMS match (for example, misc to article)
 
 ## Version 2.1.0 - 2026-11-3
 

@@ -1,8 +1,9 @@
 [![Version](https://img.shields.io/badge/version-2.1.0-success)](https://github.com/AndrewMathas/BibUpdate)
-[![LaTeX](https://img.shields.io/badge/LaTeX-008080?logo=latex&logoColor=fff&style=flat)](https://latex-project.org/)
 [![CTAN](https://img.shields.io/ctan/v/bibupdate?color=blue)](https://ctan.org/pkg/bibupdate)
-[![Requires Python 3.9+](https://img.shields.io/badge/requires-python3.9%2B-important)](https://www.python.org/)
 ![GitHub Release Date](https://img.shields.io/github/release-date/AndrewMathas/bibupdate?label=released&color=red)
+[![Requires Python 3.9+](https://img.shields.io/badge/requires-python3.9%2B-important)](https://www.python.org/)
+[![LaTeX](https://img.shields.io/badge/LaTeX-008080?logo=latex&logoColor=fff&style=flat)](https://latex-project.org/)
+
 
 # bibupdate
 
@@ -10,10 +11,11 @@ Update bibtex files: syncing with the AMS and the arXiv, managing merging and du
 
 ## Usage:
 
-    bibupdate [-h|-H] [-a] [-x] [-c] [-k] [-i FIELDS] [-l LOG]
+    bibupdate [-h|-hh|-H] [-a] [-x] [-c] [-i FIELDS] [-l LOG]
               [-m | -M | -n] [-o] [-q] [--threads N] [-w LEN]
               [--deduplicate] [--remove-duplicate-papers] [--rename-duplicate-keys]
               [--list-duplicates] [--list-papers] [--list-keys]
+              [-u TYPE [TYPE ...]] [-k KEY [KEY ...]]
               [-t FILE.tex [FILE.tex ...]]
               [--output FILE.bib] bibtexfile [outputfile]
     bibupdate --merge [options] FILE.bib FILE.bib [FILE.bib ...]
@@ -28,60 +30,64 @@ is used. The `-x` option makes [bibupdate] look for each paper in the
 [arXiv] and add `eprint` and `archiveprefix` fields for all the papers
 that it finds. In addition, [bibupdate] is able to merge bibliography
 files, removing duplicate papers and keys in the process and,
-optionally, updating citations to renamed duplicate keys in [LaTeX] files.
+optionally, updating citations in [LaTeX] files to use the new keys.
 
 By default, [bibupdate] does not change your original file. Instead, it
 writes the updated entries to a new file, with the filename given by 
 adding an `updated_` prefix, so *file.bib* becomes *updated_file.bib*.
 To update the bib file in place, use `--overwrite`, or give an output
 filename. Existing output files are backed up with `.bak` extensions,
-but `--overwrite` should still be used with care.
+but `--overwrite` should still be used with care because you can
+potentially lose [BibTeX] entries from your files.
 
 ## Options by task:
 
 ### Updating and checking
 
-    -m, --mrlookup        use mrlookup to update bibtex entries (default)
-    -M, --mathscinet      use mathscinet to update bibtex entries (less flexible)
-    -n, --mref            use mref to update bibtex entries
-    -a, --all             update or validate ALL BibTeX entries
-    -x, --arxiv           add arXiv eprint fields to entries
-    -c, --check           check all entries and report duplicates without writing a file
+    -m, --mrlookup          use mrlookup to update bibtex entries (default)
+    -M, --mathscinet        use mathscinet to update bibtex entries (less flexible)
+    -n, --mref              use mref to update bibtex entries
+    -a, --all               update or validate ALL BibTeX entries
+    -x, --arxiv             add arXiv eprint fields to entries
+    -u, --update TYPE [TYPE ...]
+                            add to list of publication types to update
+    -k, --keys KEY [KEY ...]
+                            force updates for the specified list of citation keys
+    -c, --check             check all entries and report duplicates without writing a file
+    --threads N             number of simultaneous AMS lookups (default: 1; try 2)
 
-### Duplicate listing
+### Duplicate BibTeX entries
 
-    --list-duplicates     list duplicate papers and keys without writing a file
-    --list-papers         list duplicate papers only
-    --list-keys           list repeated citation keys only
+    --list-duplicates       list duplicate papers and citation keys without changing file
+    --list-papers           list duplicate papers
+    --list-keys             list repeated citation keys
 
-### Duplicate cleanup
+### Cleaning up duplicate entries
 
-    --deduplicate         remove duplicate papers and rename repeated keys
+    --deduplicate           remove duplicate papers and rename repeated keys
     --remove-duplicate-papers
-                          remove duplicate papers, keeping the first
-    --rename-duplicate-keys
-                          rename repeated keys using authors and year
-    --merge               merge two or more .bib files and clean up duplicates
+                            remove duplicate papers, keeping the first entry
+    --rename-duplicate-keys rename repeated keys using authors and year
+    --merge                 merge two or more .bib files, removing duplicates
     -t, --texfile FILE.tex [FILE.tex ...]
-                          update citations in listed TeX files during cleanup
+                            update citations in the listed TeX files during cleanup (creataing backups)
 
 ### Output and formatting
 
-    --output FILE.bib     write the bibliography to this file
-    -o, --overwrite       update/overwrite the bibtex file (use with care)
-    -i FIELDS, --ignored-fields FIELDS
-                          space-separated list of bibtex fields to ignore
-    -k, --keep-fonts      do NOT replace fonts \Bbb, \germ and \scr in titles
-    -w LEN, --wrap LEN    wrap bibtex fields to specified width
-    --threads N           number of concurrent AMS lookups (default: 1)
+    --output FILE.bib       name of the updated bibliography file (usable with --merge)
+    -o, --overwrite         overwrite the existing bibtex file
+    -i, --ignored-fields FIELDS
+                            space-separated list of BibTeX fields to omit (default: coden mrreviewer)
+    --keep-fonts            do NOT replace fonts \Bbb, \germ and \scr in titles
+    -w, --wrap LEN          wrap BibTeX fields to specified width
 
 ### Help and logging
 
-    -h, --help            show grouped options and exit
-    -H, --Help            print full program description
-    -l LOG, --log LOG     log messages to specified file (defaults to stdout)
-    -q, --quiet           brief updates and missed lookups
-    -qq                   only print errors
+    -h, --help              show command-line options and exit
+    -hh, -H, --Help         print expanded help
+    -l, --log LOG           log messages to specified file (defaults to stdout)
+    -q, --quiet             print brief updates and failed lookups; repeat for errors only
+    -v, --version           print the program version and exit
 
 As described below, you should check the updated `.bib` file for errors
 before deleting the original [BibTeX] file.
@@ -107,7 +113,8 @@ matching, with the title stored in the [BibTeX] file retaining its braces.
 
 If there is a unique match from [mrlookup], then [bibupdate] updates the entry in
 the [BibTeX] file using the field values returned by an [mrlookup] search, except for
-the citation key and any fields excluded by `--ignored-fields`. Any fields that are
+the citation key and any fields excluded by `--ignored-fields`. The publication
+type is also updated (for example, from `@misc` to `@article`). Any fields that are
 not returned by [mrlookup], such as `eprint`, are retained. By default, a message is
 printed whenever an entry in the database is changed. If the title of the retrieved paper
 does not (fuzzily) match that of the original article, then the entry is NOT
@@ -176,12 +183,50 @@ Use `--all` to check all recognised entry types.
 
 Update or validate ALL BibTeX entries
 
+#### `-u, --update TYPE [TYPE ...]`
+
+Add recognised publication types to the default update list (`article`, `book`,
+`inproceedings` and `incollection`). This does not force updates of entries
+that already have an `mrnumber`; use `-a` or `-k` to override that skip.
+Types are case-insensitive. Lists stop at a filename or another option,
+and the option can be repeated:
+
+    bibupdate -u misc unpublished papers.bib
+    bibupdate papers.bib -u misc unpublished
+
+#### `-k, --keys KEY [KEY ...]`
+
+Update the BibTeX entries for the specified list of citation keys. These
+entries are checked and updated even if they already have an `mrnumber`,
+or are have a non-standard publication type. Citation keys are
+case-sensitive, with missing keys producing a warning.
+
+    bibupdate -k FayersSpeyer:colremoval alsw25 papers.bib
+    bibupdate papers.bib -k FayersSpeyer:colremoval alsw25
+    bibupdate -k FayersSpeyer:colremoval -k alsw25 papers.bib
+
+More than one citation key can be given, with keys being read up
+untilthe next option or a `.bib` filename. Use `--` to separate keys
+from a bibliography file whose filename des not have a`.bib` extension.
+The `--keys` options also also be used multiple times. Citation keys
+that end in `.bib` can be specified by using an equals sign:
+
+    bibupdate --keys=that-key.bib papers.bib
+
+The `-k` option works with `-m`, `-M`, `-n`, `-x`, `-o`, `--threads`,
+and `--check`. With `-x`, selected entries are checked even when they
+already have an `eprint`. With `--check`, only selected entries are
+checked for updates and no output file is written. `-a` does not expand
+the selection beyond the listed keys. With `-M`, a usable MR number is
+still required. Unknown publication types remain unsupported. `-k`
+cannot be combined with duplicate listing, cleanup, or merging options.
+
 #### `-x, --arxiv`
 
-Update the arXiv entry for each paper
+Update the [arXiv] entry for each paper
 
-When the paper is found, add `eprint` and `archiveprefix` fields to
-the [BibTeX] entry:
+When a paper is found on the [arXiv], the `-x` option adds `eprint` and
+`archiveprefix` fields to the [BibTeX] entry:
 
     eprint = {2211.07069},
     archiveprefix = {arXiv}
@@ -208,11 +253,16 @@ implies `--all`.
 
 Number of concurrent AMS lookups
 
-Use `--threads N` to run `N` searches in parallel. [arXiv] lookups remain
-sequential and keep their delay between requests, regardless of the
-thread count.
+Use `--threads N` to run `N` AMS searches in parallel. In accordance
+with the [arXiv] policy, [arXiv] lookups remain sequential, with a delay
+between requests.
 
-### Duplicate listing
+### Duplicate BibTeX entries
+
+It is not uncommon for large BibTeX files to contain multiple entries
+for the same paper, and for it to use the same citation key for
+difference papers. [bibupdate] provides tools for finding  and fixing
+such duplicates.
 
 #### `--list-duplicates`
 
@@ -225,15 +275,22 @@ List duplicate papers only, including possible title-and-author matches
 Two entries are treated as the same paper if they share a DOI, an MR number
 or an arXiv identifier. As a fallback, entries whose normalized titles and
 author lists (surnames and first initials) agree are reported as *possible*
-duplicates. Entries linked through a chain of such matches are grouped
-together. The same rules are used by `--check`, `--remove-duplicate-papers`
+duplicates. Conflicting DOI, MR number or arXiv identifiers keep entries
+separate, and mathematical distinctions in titles are preserved. Entries linked
+through a chain of compatible matches are grouped together.
+The same rules are used by `--check`, `--remove-duplicate-papers`
 and `--deduplicate`.
 
 #### `--list-keys`
 
 List repeated citation keys only
 
-### Duplicate cleanup
+### Cleaning up duplicate entries
+
+The command-line options below can be used to remove duplicate entries
+in a BibTeX file, to remove repeated citation keys, and to merge
+multiple [BibTeX] files. Use `-t` to update the citation keys in [LaTeX]
+files that use these citation keys.
 
 #### `--deduplicate`
 
@@ -282,12 +339,12 @@ Merge two or more BibTeX files, removing duplicate papers and keys
 
 The input files must have a `.bib` extension and are processed in the
 order given. When removing duplicates, the rules used by `--deduplicate`
-apply: the first copy of each paper and key is kept, and any repeated
-keys are renamed using the authors' names and the publication year.
-Fields missing from the first copy are added from
-later entries, with earlier values having precedence. Retained entries,
-comments, preambles and string macros keep their original formatting;
-macros are not expanded for duplicate matching.
+apply: the frst [BibTeX] entry for each paper, and each key, arekept,
+with any repeated keys being renamed using the authors' names and the
+publication year. Any fields that are not in the first [BibTeX] entry
+are added from later entries, with earlier values having precedence.
+Retained entries, comments, preambles and string macros keep their
+original formatting. Macros are not expanded for duplicate matching.
 
 Merging is offline and cannot be combined with `--check` or duplicate
 listing options.
@@ -300,8 +357,8 @@ first [BibTeX] file, which will be backed up with a `.bak` extension.
     bibupdate --merge first.bib second.bib --output combined.bib
     bibupdate --merge first.bib second.bib -t paper.tex --output combined.bib
 
-Use `-t`/`--texfile` to update unambiguous citations in associated [LaTeX]
-files, which are backed up with `.bak` extensions.
+Use `-t`/`--texfile` to update unambiguous citation keys in associated
+[LaTeX] files, which are backed up with `.bak` extensions.
 
 #### `-t, --texfile FILE.tex [FILE.tex ...]`
 
@@ -341,8 +398,12 @@ given as a second positional argument.
 
 #### `-o, --overwrite`
 
-Overwrite the existing [BibTeX] file with the updated version. The original
-file is first backed up with a `.bak` extension. This option cannot be
+Overwrite the existing [BibTeX] file with the updated version. The complete
+output is first written to a temporary file beside the destination. After all
+lookups and writes succeed, the original is backed up with a `.bak` extension
+and the completed output replaces it atomically. Ctrl-C or an error before
+replacement leaves the existing bibliography intact. This protection also
+applies to default and explicitly named output files. This option cannot be
 combined with `--output`.
 
 #### `-i FIELDS, --ignored-fields=FIELDS`
@@ -363,10 +424,11 @@ every field:
     bibupdate -i coden -i fjournal file.bib  # ignore coden and fjournal
     bibupdate -i "" file.bib                 # do not ignore any fields
 
-#### `-k, --keep-fonts`
+#### `--keep-fonts`
 
-Use `-k` to retain legacy LaTeX font names in titles. By default, the
-following font substitutions are automatically applied:
+Use `--keep-fonts` to retain legacy [LaTeX] font names in titles. By
+default, the following font substitutions are automatically applied when
+[bibupdate] changes the [BibTeX] entry for a paper:
 
 - `\Bbb X` --> `\mathbb{X}`
 - `\scr X` --> `\mathcal{X}`
@@ -388,7 +450,7 @@ continuation lines.
 
 Print a short list of command-line options
 
-#### `-H, --Help`
+#### `-hh, -H, --Help`
 
 Print the full-help message
 
@@ -410,19 +472,20 @@ With `-q` (or `--quiet`) only a one-line message is printed for updated
 papers, together with the warnings for failed lookups. With `-qq` only errors
 are printed. Failed lookups are printed in red when the output is a terminal.
 
+#### `-v, --version`
+
+print the program version and exit
+
 ## Known issues
 
-- **BibTeX syntax:** the parser uses regular expressions rather than a full
-  BibTeX grammar. Use brace-delimited entries with one field per line and
-  braced values or simple words. Multiple fields on one line, quoted
-  values, `#` concatenation, string-macro expansion, and
-  fields containing `@` or `={...}` can be misread or omitted. Inspect the
-  output carefully when using these forms. Duplicate listing and cleanup use
-  a source scanner that preserves quoted and nested values, comments and macros;
-  macros are not expanded for duplicate matching.
+- **BibTeX syntax:** a shared source scanner preserves quoted and nested values,
+  comments, string macros, `#` concatenation and brace or parenthesis delimiters.
+  String macros are not expanded for searching or duplicate matching. Unclosed
+  entries or malformed fields stop processing before the output is replaced.
 - **Title matching:** capitalization braces and apostrophes are removed before
-  searching and comparing. Mathematics is also removed, which can make distinct
-  titles look similar. TeX commands and accents are not fully decoded, so
+  searching and comparing. Mathematics is omitted from search queries but kept
+  when matching returned titles. Conflicting formulae, single-letter labels and
+  numbers prevent a match. TeX commands and accents are not fully decoded, so
   equivalent spellings can still fail to match. A unique fuzzy title match is
   a heuristic, not a guarantee that a paper has been correctly identified.
 - **Author names:** [mrlookup] uses only the first author's surname. A compound
@@ -461,6 +524,8 @@ The files in `tests/` contain automated checks to catch bugs after changes:
   ambiguous keys and backups during duplicate cleanup.
 - [test_threads_output.py](tests/test_threads_output.py): parallel lookups,
   output formatting, colours, and quiet/check modes.
+- [test_audit_regressions.py](tests/test_audit_regressions.py): source preservation,
+  mathematical matching, path aliases and rollback after failed saves.
 - [test_documentation.py](tests/test_documentation.py): documentation generation
   and preservation of handwritten manual text.
 - [test_ctan.py](tests/test_ctan.py): release archive contents and CTAN upload
@@ -481,11 +546,15 @@ Documentation checks require Pandoc and latexmk.
 
 ## Rebuilding the documentation
 
-The built-in help in `bibupdate.py` is the source for `README.md` and the
-marked, generated regions of the manual. The title page, styling and text
-outside those regions can be edited directly.
+The argument parser in `bibupdate.py` supplies option names and brief help.
+The long-help text supplies the fuller explanations. New options automatically
+appear in the overview and receive a brief description if they have no detailed
+option heading yet. Add a `####` heading naming the option to replace that
+fallback with a fuller explanation. Rebuilds compose this text without editing
+the Python source, and preserve existing detailed explanations and handwritten
+manual regions. View the same long help with `bibupdate -hh` or `bibupdate --Help`.
 
-Run `./make_release -m`, or python3 setup.py readme`,  to refresh both
+Run `./make_release -m`, or `python3 setup.py readme`, to refresh both
 `README.md` and to compile `bibupdate.pdf`. This requires python, pandoc,
 and `latexmk`. Use `--no-pdf` to refresh only the sources; `docs` is an
 alias for `readme`.

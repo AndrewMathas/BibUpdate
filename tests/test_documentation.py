@@ -27,6 +27,19 @@ class RegionTests(unittest.TestCase):
             with self.subTest(source=source), self.assertRaises(ValueError):
                 build.replace_region(source, "BEGIN", "END", "generated")
 
+    def test_every_updating_option_is_in_the_builtin_documentation(self):
+        with patch.object(bibupdate.sys, "argv", ["bibupdate", "--help"]), \
+             contextlib.redirect_stdout(io.StringIO()) as output, \
+             self.assertRaises(SystemExit):
+            bibupdate.process_options()
+        group = output.getvalue().split("Updating and checking:\n", 1)[1].split("\n\n", 1)[0]
+        flags = set(re.findall(r"--[a-z][a-z-]*", group))
+        self.assertIn("--keys", flags)
+        self.assertIn("--update", flags)
+        for flag in flags:
+            with self.subTest(flag=flag):
+                self.assertIn(flag, bibupdate.__doc__)
+
     def test_surrounding_manual_text_is_preserved_verbatim(self):
         source = "Title and custom style\nBEGIN\nold help\nEND\nHandwritten chapter\n"
         self.assertEqual(
@@ -55,17 +68,52 @@ class DocumentationTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             build.build_documentation(self.directory, make_pdf=False)
 
+    def test_type_and_key_options_are_in_readme_and_generated_manual(self):
+        # Check authored text survives without depending on its editorial wording.
+        heading = re.search(r"(?m)^#### `[^`\n]*--keys[^`\n]*`\n", bibupdate.__doc__)
+        self.assertIsNotNone(heading)
+        explanation = "The authored key selection explanation must survive generation."
+        document = (bibupdate.__doc__[:heading.end()] + "\n" + explanation + "\n"
+                    + bibupdate.__doc__[heading.end():])
+        with patch.object(bibupdate, "__doc__", document):
+            self.generate()
+        for path in [self.directory / "README.md", self.manual]:
+            with self.subTest(path=path.name):
+                source = path.read_text()
+                self.assertIn("--update", source)
+                self.assertIn("--keys", source)
+                self.assertIn(explanation, " ".join(source.split()))
+
+    def test_new_parser_option_is_automatically_added_to_both_outputs(self):
+        original_parser = bibupdate.build_parser
+        def parser_with_new_option():
+            parser = original_parser()
+            parser.add_argument_group("Extra tools").add_argument(
+                "--new-test-option", help="A newly added parser option")
+            return parser
+        with patch.object(bibupdate, "build_parser", side_effect=parser_with_new_option):
+            self.generate()
+            for path in [self.directory / "README.md", self.manual]:
+                with self.subTest(path=path.name):
+                    source = path.read_text()
+                    self.assertIn("new-test-option", source)
+                    self.assertIn("A newly added parser option", source)
+            first = self.manual.read_bytes()
+            self.generate()
+            self.assertEqual(self.manual.read_bytes(), first)
+        self.assertNotIn("new-test-option", bibupdate.__doc__)
+
     def test_sources_follow_builtin_help_and_preserve_handwritten_regions(self):
         self.generate()
         readme = (self.directory / "README.md").read_text()
         self.assertEqual(readme, build.readme_markdown())
         badges, _, body = readme.partition("\n\n")
         self.assertTrue(badges.startswith("[![Version]"))
-        self.assertTrue(body.startswith("# bibupdate\n\n"))
+        self.assertTrue(body.lstrip("\n").startswith("# bibupdate\n\n"))
         self.assertIn("https://img.shields.io/badge/version-", readme)
         self.assertIn("https://img.shields.io/ctan/v/bibupdate", readme)
         self.assertIn("python3.9%2B", readme)
-        self.assertIn("https://www.gnu.org/licenses/gpl-3.0.en.html", readme)
+        self.assertRegex(readme, r"\[GPL\]: https?://www\.gnu\.org/licenses/")
         self.assertNotIn("www.maths.usyd.edu.au/u/mathas/", readme)
         generated = self.manual.read_text()
         self.assertNotIn(r"\includegraphics", generated)
