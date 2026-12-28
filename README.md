@@ -537,7 +537,7 @@ The files in `tests/` contain automated checks to catch bugs after changes:
 - [test_release.py](tests/test_release.py): prerelease checks and failure
   handling before packaging.
 
-Run all tests from the project directory using `./make_release -t` or:
+Run all tests from the project directory using `./check_release -t` or:
 
 ```bash
 python3 -m unittest discover -s tests -v
@@ -552,7 +552,7 @@ GitHub Actions runs the tests on Linux, Intel macOS and Windows, using Python
 capabilities are skipped. A separate Linux job builds the README and manual
 and checks that the generated sources are current. The workflow runs on pushes,
 pull requests and manual dispatches. On Windows, use `python setup.py release -t`
-instead of the POSIX shell wrapper `make_release`.
+instead of the POSIX shell wrapper `check_release`.
 
 ## Rebuilding the documentation
 
@@ -564,12 +564,18 @@ fallback with a fuller explanation. Rebuilds compose this text without editing
 the Python source, and preserve existing detailed explanations and handwritten
 manual regions. View the same long help with `bibupdate -hh` or `bibupdate --Help`.
 
-Run `./make_release -m`, or `python3 setup.py readme`, to refresh both
+Run `./check_release -m`, or `python3 setup.py readme`, to refresh both
 `README.md` and to compile `bibupdate.pdf`. This requires python, pandoc,
 and `latexmk`. Use `--no-pdf` to refresh only the sources; `docs` is an
 alias for `readme`.
 
 ## Preparing a release
+
+Commit the release files and create their `vX.Y.Z` Git tag before running
+`./check_release`. The tag matching the version in `bibupdate.ini` must exist
+and point to `HEAD`; any commits after the tag fail the release check.
+The version must not be older than an existing release tag. Every file in
+the CTAN archive must be tracked by Git, with the exact filename case.
 
 From a source checkout, update `bibupdate.ini`, the script's embedded
 `default_metadata` and copyright notice, and the first heading of 
@@ -580,18 +586,18 @@ From a source checkout, update `bibupdate.ini`, the script's embedded
 ```
 
 are both accepted. A zero patch component may be omitted in the changelog.
-Dates in the heading must match the ini file. Use `make_release` to build
+Dates in the heading must match the ini file. Use `check_release` to build
 the gzipped tar file for uploading to ctan, and to run some rudimentary
 tests to check that everything is ready. Release versions in the ini file
 must use the semantic version convention `X.Y.Z`, without a prerelease
 suffix, and the copyright end year must match the release year. The
-`make_release` script can also be used to rebuild the documentation and
+`check_release` script can also be used to rebuild the documentation and
 run the test suit. The full-usage of this command is:
 
 ```bash
 # usage:
 
-make_release [-h] [-c] [-f] [-s] [-m] [-t]
+check_release [-h] [-c] [-f] [-s] [-m] [-t]
 
 Check release readiness and build the CTAN tar file, or run the
 requested maintenance functions (-m/-t).
@@ -605,7 +611,7 @@ options:
   -t, --tests       run the test suite
 ```
 
-The `make_release` script is just a wrapper to using `setup.py`, so it
+The `check_release` script is just a wrapper to using `setup.py`, so it
 is functonally equivalent to running commands like:
 
 ```bash
@@ -615,7 +621,7 @@ python3 setup.py release
 
 Use `pythn3 setup.py -h` to see the available commands.
 
-The `./make_release` script checks metadata consistency, the changelog,
+The `./check_release` script checks metadata consistency, the changelog,
 uncommited changes in the Git repository (including untracked files),
 that the documentation is up to date and compiles, and that all unit 
 tests pass, in which case it creates `bibupdate.tar.gz` for uploading to
@@ -626,8 +632,8 @@ ticks for passing tests, red crosses for failures, and yellow warning
 notices for skipped tests or overrides. Redirected output does not contain
 colour escape sequences.
 
-Use `./make_release -m` (or `--manual`) to rebuild the README file and
-LaTeX manual, `./make_release -t` to run the test suit. Manual builds always
+Use `./check_release -m` (or `--manual`) to rebuild the README file and
+LaTeX manual, `./check_release -t` to run the test suit. Manual builds always
 recompile `bibupdate.tex`. These actions do not run readiness checks or create
 an archive, so they also work while preparing an uncommitted release. They cannot
 be combined with the release-only flags below. The same options are available

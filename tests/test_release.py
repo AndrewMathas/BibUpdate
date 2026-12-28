@@ -67,6 +67,7 @@ class ReleaseTests(unittest.TestCase):
         excludes.write_text("")
         self.run_git("config", "core.excludesFile", str(excludes))
         self.commit()
+        self.tag_release()
         newer = time.time_ns() + 1_000_000_000
         for name in ["bibupdate.pdf", "bibupdate.log"]:
             os.utime(self.directory / name, ns=(newer, newer))
@@ -124,6 +125,14 @@ class ReleaseTests(unittest.TestCase):
             "--quiet",
             "--message",
             "Release fixture",
+        )
+
+    def tag_release(self, *options):
+        self.run_git(
+            "-c", "user.name=Release Tests",
+            "-c", "user.email=release@example.invalid",
+            "-c", "tag.gpgSign=false",
+            "tag", *options, "v" + self.metadata["version"],
         )
 
     def write_ini(self):
@@ -222,6 +231,7 @@ class ReleaseTests(unittest.TestCase):
     def test_bold_changelog_heading_is_accepted_without_an_explicit_date(self):
         (self.directory / "CHANGES.md").write_text("**v1.2.3** -- CTAN release\n")
         self.commit()
+        self.tag_release("--force")
         self.assertEqual(self.checks(skip_tests=True), [])
 
     def test_changelog_can_omit_a_zero_patch_component(self):
@@ -263,6 +273,110 @@ class ReleaseTests(unittest.TestCase):
             with self.subTest(contents=contents):
                 (self.directory / "CHANGES.md").write_text(contents)
                 self.assert_failed("Changelog")
+
+    def test_current_version_tag_accepts_lightweight_and_annotated_tags(self):
+        for options, object_type in [
+            (("--force",), "commit"),
+            (("--force", "--annotate", "--message", "Release fixture"), "tag"),
+        ]:
+            with self.subTest(object_type=object_type):
+                self.tag_release(*options)
+                self.assertEqual(
+                    self.run_git("cat-file", "-t", "refs/tags/v1.2.3").stdout.strip(),
+                    object_type,
+                )
+                self.assertEqual(self.checks(skip_tests=True), [])
+
+    def test_missing_release_tag_blocks_packaging(self):
+        self.run_git("tag", "--delete", "v1.2.3")
+        failures = self.checks(skip_tests=True)
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("Git release tag: v1.2.3 does not exist", failures[0])
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertFalse(build.release(self.directory, skip_tests=True))
+        self.assertFalse((self.directory / "bibupdate.tar.gz").exists())
+        self.assertFalse((self.directory / "bibupdate.ctan").exists())
+
+    def test_commits_after_release_fail_even_if_the_files_are_restored(self):
+        licence = self.directory / "LICENSE.txt"
+        original = licence.read_bytes()
+        licence.write_text("Change after the release\n")
+        self.commit()
+        failures = self.checks(skip_tests=True)
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("Git release tag: 1 commit after v1.2.3", failures[0])
+        licence.write_bytes(original)
+        self.commit()
+        self.run_git("diff", "--exit-code", "refs/tags/v1.2.3", "HEAD")
+        failures = self.checks(skip_tests=True)
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("Git release tag: 2 commits after v1.2.3", failures[0])
+
+    def test_release_tag_on_another_branch_is_rejected(self):
+        head = self.run_git("rev-parse", "HEAD").stdout.strip()
+        self.run_git("checkout", "--quiet", "-b", "other-release")
+        (self.directory / "LICENSE.txt").write_text("Other branch release\n")
+        self.commit()
+        self.tag_release("--force")
+        self.run_git("checkout", "--quiet", "--detach", head)
+        (self.directory / "LICENSE.txt").write_text("Different branch release\n")
+        self.commit()
+        failures = self.checks(skip_tests=True)
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("Git release tag: v1.2.3 is not an ancestor of HEAD", failures[0])
+
+    def test_head_before_the_release_tag_is_rejected(self):
+        head = self.run_git("rev-parse", "HEAD").stdout.strip()
+        (self.directory / "LICENSE.txt").write_text("Later release\n")
+        self.commit()
+        self.tag_release("--force")
+        self.run_git("checkout", "--quiet", "--detach", head)
+        failures = self.checks(skip_tests=True)
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("Git release tag: v1.2.3 is not an ancestor of HEAD", failures[0])
+
+    def test_newer_release_tags_are_compared_by_version(self):
+        for tag in ["v1.9.0", "v1.10.0", "v9.0", "v10.0.0-rc1"]:
+            with self.subTest(tag=tag):
+                self.run_git("-c", "tag.gpgSign=false", "tag", tag)
+                failures = self.checks(skip_tests=True)
+                self.assertEqual(len(failures), 1, failures)
+                self.assertIn("Git release tag: latest tag " + tag + " is newer", failures[0])
+
+    def test_older_prerelease_and_unrelated_tags_do_not_block_release(self):
+        for tag in ["v1.1", "v1.2.2", "v1.2.3-rc1", "v01.9.0", "release-9.0.0"]:
+            self.run_git("-c", "tag.gpgSign=false", "tag", tag)
+        self.assertEqual(self.checks(skip_tests=True), [])
+
+    def test_ignored_untracked_package_file_is_rejected(self):
+        self.run_git("rm", "--cached", "bibupdate.pdf")
+        ignore = self.directory / ".gitignore"
+        ignore.write_text(ignore.read_text() + "bibupdate.pdf\n")
+        self.commit()
+        self.tag_release("--force")
+        self.assertEqual(self.run_git("status", "--porcelain").stdout, "")
+        self.assertTrue((self.directory / "bibupdate.pdf").is_file())
+        failures = self.checks(skip_tests=True)
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("Package files: release files not tracked", failures[0])
+        self.assertIn("bibupdate.pdf", failures[0])
+
+    def test_package_filename_case_must_match_git_index(self):
+        blob = self.run_git("rev-parse", "HEAD:README.md").stdout.strip()
+        self.run_git("rm", "--cached", "README.md")
+        self.run_git("update-index", "--add", "--cacheinfo", "100644", blob, "readme.md")
+        # Keep README.md on disk, so this also exercises case-sensitive hosts.
+        self.assertTrue((self.directory / "README.md").is_file())
+        failures = self.checks(skip_tests=True)
+        self.assertTrue(any(
+            failure.startswith("Package files:") and "README.md" in failure
+            for failure in failures
+        ), failures)
+
+    def test_tag_check_requires_a_valid_release_version(self):
+        for version in ["", "1.2", "1.2.3-rc1", "01.2.3"]:
+            with self.subTest(version=version), self.assertRaisesRegex(ValueError, "X.Y.Z"):
+                build.check_release_tag(self.directory, version)
 
     def test_untracked_files_are_reported(self):
         (self.directory / "forgotten.txt").write_text("Untracked release input")
@@ -309,12 +423,14 @@ class ReleaseTests(unittest.TestCase):
             "    def test_failure(self): self.fail('intentional failure')\n"
         )
         self.commit()
+        self.tag_release("--force")
         self.assertTrue(any(f.startswith("Test suite:") for f in self.checks()))
         self.assertEqual(self.checks(skip_tests=True), [])
 
     def test_empty_test_discovery_is_a_failure(self):
         (self.directory / "tests/test_smoke.py").write_text("# No test cases\n")
         self.commit()
+        self.tag_release("--force")
         self.assertTrue(
             any(f.startswith("Test suite:") and "no tests" in f for f in self.checks())
         )

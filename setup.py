@@ -114,7 +114,7 @@ The files in `tests/` contain automated checks to catch bugs after changes:
 - [test_release.py](tests/test_release.py): prerelease checks and failure
   handling before packaging.
 
-Run all tests from the project directory using `./make_release -t` or:
+Run all tests from the project directory using `./check_release -t` or:
 
 ```bash
 python3 -m unittest discover -s tests -v
@@ -129,7 +129,7 @@ GitHub Actions runs the tests on Linux, Intel macOS and Windows, using Python
 capabilities are skipped. A separate Linux job builds the README and manual
 and checks that the generated sources are current. The workflow runs on pushes,
 pull requests and manual dispatches. On Windows, use `python setup.py release -t`
-instead of the POSIX shell wrapper `make_release`.
+instead of the POSIX shell wrapper `check_release`.
 
 ## Rebuilding the documentation
 
@@ -141,12 +141,18 @@ fallback with a fuller explanation. Rebuilds compose this text without editing
 the Python source, and preserve existing detailed explanations and handwritten
 manual regions. View the same long help with `bibupdate -hh` or `bibupdate --Help`.
 
-Run `./make_release -m`, or `python3 setup.py readme`, to refresh both
+Run `./check_release -m`, or `python3 setup.py readme`, to refresh both
 `README.md` and to compile `bibupdate.pdf`. This requires python, pandoc,
 and `latexmk`. Use `--no-pdf` to refresh only the sources; `docs` is an
 alias for `readme`.
 
 ## Preparing a release
+
+Commit the release files and create their `vX.Y.Z` Git tag before running
+`./check_release`. The tag matching the version in `bibupdate.ini` must exist
+and point to `HEAD`; any commits after the tag fail the release check.
+The version must not be older than an existing release tag. Every file in
+the CTAN archive must be tracked by Git, with the exact filename case.
 
 From a source checkout, update `bibupdate.ini`, the script's embedded
 `default_metadata` and copyright notice, and the first heading of 
@@ -157,18 +163,18 @@ From a source checkout, update `bibupdate.ini`, the script's embedded
 ```
 
 are both accepted. A zero patch component may be omitted in the changelog.
-Dates in the heading must match the ini file. Use `make_release` to build
+Dates in the heading must match the ini file. Use `check_release` to build
 the gzipped tar file for uploading to ctan, and to run some rudimentary
 tests to check that everything is ready. Release versions in the ini file
 must use the semantic version convention `X.Y.Z`, without a prerelease
 suffix, and the copyright end year must match the release year. The
-`make_release` script can also be used to rebuild the documentation and
+`check_release` script can also be used to rebuild the documentation and
 run the test suit. The full-usage of this command is:
 
 ```bash
 # usage:
 
-make_release [-h] [-c] [-f] [-s] [-m] [-t]
+check_release [-h] [-c] [-f] [-s] [-m] [-t]
 
 Check release readiness and build the CTAN tar file, or run the
 requested maintenance functions (-m/-t).
@@ -182,7 +188,7 @@ options:
   -t, --tests       run the test suite
 ```
 
-The `make_release` script is just a wrapper to using `setup.py`, so it
+The `check_release` script is just a wrapper to using `setup.py`, so it
 is functonally equivalent to running commands like:
 
 ```bash
@@ -192,7 +198,7 @@ python3 setup.py release
 
 Use `pythn3 setup.py -h` to see the available commands.
 
-The `./make_release` script checks metadata consistency, the changelog,
+The `./check_release` script checks metadata consistency, the changelog,
 uncommited changes in the Git repository (including untracked files),
 that the documentation is up to date and compiles, and that all unit 
 tests pass, in which case it creates `bibupdate.tar.gz` for uploading to
@@ -203,8 +209,8 @@ ticks for passing tests, red crosses for failures, and yellow warning
 notices for skipped tests or overrides. Redirected output does not contain
 colour escape sequences.
 
-Use `./make_release -m` (or `--manual`) to rebuild the README file and
-LaTeX manual, `./make_release -t` to run the test suit. Manual builds always
+Use `./check_release -m` (or `--manual`) to rebuild the README file and
+LaTeX manual, `./check_release -t` to run the test suit. Manual builds always
 recompile `bibupdate.tex`. These actions do not run readiness checks or create
 an archive, so they also work while preparing an uncommitted release. They cannot
 be combined with the release-only flags below. The same options are available
@@ -464,6 +470,52 @@ def run_tests(directory=ROOT):
     return summary.group() + "; " + report.strip().splitlines()[-1]
 
 
+def check_release_tag(directory, version):
+    """Require the current version's release tag to point to HEAD."""
+    if not re.fullmatch(r"(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}", version):
+        raise ValueError("a valid X.Y.Z release version is required")
+
+    def git(*arguments, allowed=(0,)):
+        result = subprocess.run(
+            ["git", *arguments], cwd=directory, text=True, capture_output=True
+        )
+        if result.returncode not in allowed:
+            raise ValueError(result.stderr.strip() or "git " + arguments[0] + " failed")
+        return result
+
+    tag = "v" + version
+    release_tags = []
+    for name in git("tag", "--list", "v[0-9]*").stdout.splitlines():
+        match = re.fullmatch(
+            r"v((?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){1,2})(?:-([0-9A-Za-z.]+))?", name
+        )
+        if match is not None:
+            numbers = tuple(map(int, match.group(1).split(".")))
+            numbers += (0,) * (3 - len(numbers))
+            release_tags.append((numbers, match.group(2) is None, name))
+    if release_tags:
+        latest = max(release_tags)
+        if latest[0] > tuple(map(int, version.split("."))):
+            raise ValueError("latest tag %s is newer than version %s in bibupdate.ini"
+                             % (latest[2], version))
+    reference = "refs/tags/" + tag
+    if git("show-ref", "--verify", "--quiet", reference, allowed=(0, 1)).returncode:
+        raise ValueError(tag + " does not exist; tag the release before packaging")
+    tagged_commit = git("rev-parse", "--verify", reference + "^{commit}").stdout.strip()
+    head = git("rev-parse", "--verify", "HEAD^{commit}").stdout.strip()
+    if tagged_commit != head:
+        if git("merge-base", "--is-ancestor", tagged_commit, head, allowed=(0, 1)).returncode:
+            raise ValueError(tag + " is not an ancestor of HEAD; check out the tagged "
+                             "release or tag a new release")
+        count = int(git("rev-list", "--count", tagged_commit + ".." + head).stdout.strip())
+        raise ValueError(
+            "%d commit%s after %s; bibupdate.ini still has version %s; "
+            "bump the version and tag the new release"
+            % (count, "" if count == 1 else "s", tag, version)
+        )
+    return "HEAD is the tagged release " + tag
+
+
 def check_release(directory=ROOT, skip_tests=False):
     """Report all prerelease failures without modifying the release files."""
     directory = Path(directory)
@@ -636,10 +688,23 @@ def check_release(directory=ROOT, skip_tests=False):
         )
 
     check("Git working tree", check_git)
+    check("Git release tag", lambda: check_release_tag(directory, version))
 
     def check_files():
         missing = [name for name in CTAN_FILES if not (directory / name).is_file()]
         require(not missing, "missing release files: " + ", ".join(missing))
+        result = subprocess.run(
+            ["git", "ls-files", "-z", "--full-name"], cwd=directory,
+            text=True, capture_output=True, check=True,
+        )
+        tracked = set(result.stdout.split("\0"))
+        untracked = [name for name in CTAN_FILES if name not in tracked]
+        require(
+            not untracked,
+            "release files not tracked with their exact filename case: "
+            + ", ".join(untracked),
+        )
+        return "%d tracked release files" % len(CTAN_FILES)
 
     check("Package files", check_files)
 

@@ -3,5 +3,5 @@
 include bibupdate.py bibupdate.ini
 include README.md CHANGES.md LICENSE.txt
 include bibupdate.tex bibupdate.pdf
-include setup.py make_release
+include setup.py check_release
 recursive-include tests *.py
