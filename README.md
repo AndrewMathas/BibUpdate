@@ -513,9 +513,12 @@ print the program version and exit
 ## Authorship
 
 The initial versions of this program up to a preliminary version of
-v2.0.0 were written by Andrew Mathas. Fran Burstall contributed 
+v2.0.0 were written by Andrew Mathas. Fran Burstall contributed
 code for using mref. From v2.0.0, BibUpdate polished and
-improved using ChatGPT.
+improved using ChatGPT. In accordance with TEXLive and guidelines,
+the package author has manually reviewed all generated code, verified
+its compatibility with the package’s license (GNU General Public
+License, Version 3, 29 June 2007), and thoroughly tested its functionality.
 
 ## Tests
 
