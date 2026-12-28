@@ -6,7 +6,7 @@
 
 # **BibUpdate** - Change log
 
-## Version 2.2.0 - 2026-12-30
+## Version 2.2.0 - 2026-12-28
 
 - Adds `-hh` as an alias for the existing `-H` / `--Help` long help
 - Adds `-k` / `--keys` for updating selected citation keys
